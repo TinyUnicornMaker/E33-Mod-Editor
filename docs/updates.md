@@ -5,7 +5,7 @@ update. Each entry links to the detailed change document where one exists.
 Version tags in this repository begin at `v1.3.3`; the pre-tag history is noted
 at the bottom.
 
-## 1.4.6 — 2026-11-23 — weapon tier repair and one tier source
+## 1.4.6 — 2026-11-28 — weapon tier repair and one tier source
 
 **Detail:** [updates-1.4.6.md](updates-1.4.6.md)
 
@@ -20,6 +20,9 @@ at the bottom.
   weapon-tier source. The `work/` overlay, archive copy, and backups were
   deleted without replacement.
 - `ItemTiers`, `LootCatalog`, and `StoryPointKit` now share that source.
+- Reacher, Siren and VD family rows now receive normal shop aliases with
+  cloned item/definition/icon rows, so the merchant UI resolves them.
+- Test-only custom weapon rows are stripped from mainline seeds.
 - New counts: T1 23, T2 21, T3 37, T4 29, T5 22; 132 tiered weapons total.
 - Pack revision: `_v1.4.6_P`.
 

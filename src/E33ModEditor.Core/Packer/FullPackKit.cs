@@ -241,6 +241,7 @@ public static class FullPackKit
         total += WeaponBulkUpgradeKit.Apply(modDir,
             opt.WeaponBulkUpgrade ?? WeaponBulkUpgradeKit.Settings.Load());
         total += WeaponPassiveSlotKit.Apply(modDir);
+        total += TestContentExclusionKit.Apply(modDir);
 
         var catalog = BuildCatalog();
         Stage(BuildStage.Balance, 0.42, "Applying balance and progression…");

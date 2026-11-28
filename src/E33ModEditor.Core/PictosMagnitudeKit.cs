@@ -1059,7 +1059,8 @@ public static class PictosMagnitudeKit
     /// family — the rank-suffixed rows carry family-level
     /// <c>Item_HardcodedName</c> and a <c>Pictos_Data</c> reference that does
     /// not survive packing, so a suffixed loot entry renders "?" in the loot
-    /// popup and never lands in inventory. Every other id passes through.
+    /// popup and never lands in inventory. VD DLC rows are normalized to
+    /// rank-specific identities before packing, so they pass through.
     /// </summary>
     internal static string LootReferenceFor(string id) =>
         RankedWeaponRank.TryGetValue(id, out var rank)

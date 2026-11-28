@@ -19,6 +19,14 @@ The five Baguettes also receive a narrow roster-gate exception so Sciel's and
 Monoco's T1 Baguettes can be placed before those characters' normal join
 tiers.
 
+## Shop-safe family aliases
+
+Vanilla family weapons (`Reach*`, `Siren*`, `VD_*`) use family-level item
+identities that the merchant UI cannot resolve. The build now creates normal
+row-id shop aliases for all of them (for example `VD_Lune_2_Shop` and
+`Reacherim_1_Shop`) with cloned item, definition and icon rows. Shops and loot
+reference the aliases while the original tier entries remain unchanged.
+
 Weapon tier totals are now T1 **23**, T2 **21**, T3 **37**, T4 **29**, T5
 **22**. `DoNotUse` is reduced to **3** rows:
 
@@ -38,7 +46,8 @@ source. The previous `work/item_tiers.json` overlay was removed.
 - The embedded resource remains only as a read-only fallback for packaged
   installs that do not carry the source tree.
 
-Removed without creating a backup:
+Test-only custom weapon rows are stripped from mainline staging before the
+pack is built. Removed without creating a backup:
 
 - `work/item_tiers.json`
 - `archive/src-1.3.6/E33ModEditor.Core/Loot/Data/item_tiers.json`
@@ -51,6 +60,8 @@ Removed without creating a backup:
 - `rando-smoke`: **411 passed**, with the same 6 unrelated pre-existing
   Paintress/Sirene stat and missing-archetype-table failures
 - Local Normal-seed build (seed `87694963`): **`retoc verify: verified`**
+- Shop alias smoke coverage: **412 passed**, with the same 6 unrelated
+  pre-existing Paintress/Sirene/stat/archetype failures
 
 The regenerated weapon chart contains **132 tiered weapons**, **125
 randomizable**, **7 fixed** starters/quest rewards, and **11 cut-content
@@ -62,5 +73,6 @@ Seed packs use `_v1.4.6_P`.
 
 ## Release status
 
-This is a source update. No tag, release artifact, or uploaded seed pack is
-created by this change.
+This release includes the Windows and Linux applications plus the shared
+Easy/Normal/Hard seed-pack bundle. Test-only custom weapon content is not part
+of any mainline seed.

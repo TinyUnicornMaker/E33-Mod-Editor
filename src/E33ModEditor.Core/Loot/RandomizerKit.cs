@@ -415,15 +415,16 @@ public static class RandomizerKit
                     if (stock.Contains(id) || PreSeeded.Contains(id)) continue;
                     if (pass == 0 && Placed.Contains(id)) continue;
                     if (!WeaponAllowedAtTier(catalog, type, id, t)) continue;
-                    // Family-identity ranked weapons (Reach*/Siren* _1/_2)
-                    // render as "?" in merchant UI; never stock them.
-                    if (type == "Weapon" && PictosMagnitudeKit.IsQuirkedRankedWeapon(id)) continue;
+                    // Cut content renders as "?" in the merchant UI; never
+                    // stock it. Family rows are mapped to normal shop aliases
+                    // in TakeForShop below.
+                    if (catalog.IsCut(id)) continue;
                     candidates.Add(id);
                 }
                 if (candidates.Count == 0) continue;
                 var pick = candidates[rng.Next(candidates.Count)];
                 Placed.Add(pick);
-                return pick;
+                return WeaponFamilyIdentityKit.AliasFor(pick);
             }
             return null;
         }
@@ -914,6 +915,11 @@ public static class RandomizerKit
             // re-roll (e.g. an area filter that matched nothing).
             BattleGroupKit.VerifyRuntimeBattles(modDir);
         }
+
+        // Create the normal-ID shop aliases after the weapon-stat pass so they
+        // inherit the randomized VD definitions, then let the already-written
+        // merchant/loot rows resolve through them.
+        n += WeaponFamilyIdentityKit.EnsureFamilyAliases(modDir);
         return n;
     }
 
@@ -2371,8 +2377,10 @@ public static class RandomizerKit
     private static StructPropertyData MakeChestEntry(UAsset asset, StructPropertyData dummy, string itemId)
     {
         // Ranked weapons go in by family name, matching vanilla loot (see
-        // PictosMagnitudeKit.LootReferenceFor).
-        itemId = PictosMagnitudeKit.LootReferenceFor(itemId);
+        // PictosMagnitudeKit.LootReferenceFor). VD DLC rows use a normal
+        // shop-alias identity so the merchant/item UI can resolve them.
+        itemId = PictosMagnitudeKit.LootReferenceFor(
+            WeaponFamilyIdentityKit.AliasFor(itemId));
         asset.AddNameReference(FString.FromString(itemId));
         var ent = (StructPropertyData)dummy.Clone();
         if (Named(ent.Value, "ItemID") is NamePropertyData nm)
@@ -3059,8 +3067,10 @@ public static class RandomizerKit
     {
         // Ranked weapons (Reach*/Siren*_1/2) must be referenced by their bare
         // family name, as vanilla loot does; the suffixed row id renders "?"
-        // and never grants (see PictosMagnitudeKit.LootReferenceFor).
-        itemId = PictosMagnitudeKit.LootReferenceFor(itemId);
+        // and never grants (see PictosMagnitudeKit.LootReferenceFor). VD DLC
+        // rows map to normal shop aliases with resolvable identities.
+        itemId = PictosMagnitudeKit.LootReferenceFor(
+            WeaponFamilyIdentityKit.AliasFor(itemId));
         asset.AddNameReference(FString.FromString(itemId));
         var drop = (StructPropertyData)dummy.Clone();
         var item = Named(drop.Value, "Item") as StructPropertyData;

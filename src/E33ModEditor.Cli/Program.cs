@@ -1613,7 +1613,7 @@ static int CmdRandoSmoke(string[] args)
         E33ModEditor.Core.Loot.RandomizerKit.Apply(mDir, ms, spread, null);
 
         int shops = 0, noWeapon = 0, noPictos = 0, chroma = 0, clothesChecked = 0, clothesDirty = 0;
-        int outOfRange = 0, badPrice = 0, badLevel = 0;
+        int outOfRange = 0, badPrice = 0, badLevel = 0, badShopItem = 0;
         int missingCatalyst = 0, badCatalystQty = 0, badCatalystTier = 0, t5Catalyst = 0;
         var gearSizes = new SortedDictionary<int, int>();
         foreach (var f in Directory.EnumerateFiles(mDir, "DT_Merchant_*.uasset", SearchOption.AllDirectories))
@@ -1637,6 +1637,11 @@ static int CmdRandoSmoke(string[] args)
             }
             shops++;
             var shopJson = Newtonsoft.Json.Linq.JObject.Parse(new DataTableEditor(f).Dump());
+            foreach (var id in ids.Where(spread.IsCut))
+            {
+                badShopItem++;
+                Console.Error.WriteLine($"rando-smoke FAILED: {Path.GetFileName(f)} stocks cut-content {id}");
+            }
             foreach (var prop in shopJson.Properties())
             {
                 // Kept (protected) rows preserve their own sale terms; every
@@ -1706,8 +1711,9 @@ static int CmdRandoSmoke(string[] args)
         }
         Console.WriteLine($"shops={shops} noWeapon={noWeapon} noPictos={noPictos} chroma={chroma} " +
                           $"clothesChecked={clothesChecked} clothesDirty={clothesDirty} outOfRange={outOfRange} " +
-                          $"badPrice={badPrice} badLevel={badLevel} missingCatalyst={missingCatalyst} " +
-                          $"badCatalystQty={badCatalystQty} badCatalystTier={badCatalystTier} t5Catalyst={t5Catalyst}");
+                          $"badPrice={badPrice} badLevel={badLevel} badShopItem={badShopItem} " +
+                          $"missingCatalyst={missingCatalyst} badCatalystQty={badCatalystQty} " +
+                          $"badCatalystTier={badCatalystTier} t5Catalyst={t5Catalyst}");
         Console.WriteLine("  shop gear sizes: " + string.Join(", ",
             gearSizes.Select(kv => $"{kv.Key} gear x{kv.Value}")));
         Chk(shops > 0 && outOfRange == 0, "every gear shop stocks between 4 and 12 gear items");
@@ -1717,6 +1723,8 @@ static int CmdRandoSmoke(string[] args)
         Chk(clothesChecked > 0 && clothesDirty == 0, "clothes shops keep their default stock");
         Chk(shops > 0 && badPrice == 0, "rebuilt shop rows sell at base price (no template PriceOverride leak)");
         Chk(shops > 0 && badLevel == 0, "rebuilt shop rows sell at natural level (no template LevelOverride leak)");
+        Chk(shops > 0 && badShopItem == 0,
+            "shops never stock cut-content rows that render as ?");
         Chk(shops > 0 && missingCatalyst == 0 && badCatalystQty == 0,
             "shops stock current-tier catalyst x33 and every lower catalyst x999");
         Chk(shops > 0 && badCatalystTier == 0 && t5Catalyst == 0,
