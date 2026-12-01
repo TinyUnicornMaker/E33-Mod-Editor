@@ -210,7 +210,10 @@ public static class SpoilerCodexKit
             foreach (var prop in _stagedWeapons.Properties())
             {
                 var definitionId = prop.Value.Value<string>("DefinitionID") ?? "";
-                if (definitionId.Length > 0) _weaponDefinitionIds.Add(definitionId);
+                // Shop aliases are display-only clones of a family weapon.
+                // They are never dropped and must not appear as real weapons.
+                if (definitionId.Length > 0 && !WeaponFamilyIdentityKit.IsShopAlias(definitionId))
+                    _weaponDefinitionIds.Add(definitionId);
             }
             // Prefer the staged tables: mod-created pictos only exist in
             // work/mod, and their display names, effects and Lumina costs are
@@ -1038,7 +1041,8 @@ public static class SpoilerCodexKit
             foreach (var id in CategoryIds("Weapon")) ids.Add(id);
             foreach (var (id, info) in _catalog.Items)
                 if (info.Type == "Weapon") ids.Add(id);
-            foreach (var prop in _stagedWeapons.Properties()) ids.Add(prop.Name);
+            foreach (var prop in _stagedWeapons.Properties())
+                if (!WeaponFamilyIdentityKit.IsShopAlias(prop.Name)) ids.Add(prop.Name);
 
             var list = new List<JObject>();
             foreach (var id in ids)

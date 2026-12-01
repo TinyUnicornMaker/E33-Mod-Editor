@@ -28,6 +28,11 @@ public static class WeaponFamilyIdentityKit
     public static string AliasFor(string id) =>
         IsFamilyWeaponId(id) ? id + AliasSuffix : id;
 
+    /// <summary>True for the shop-only row ids created by <see cref="EnsureFamilyAliases"/>.
+    /// They are not real weapons: loot, spoilers and tier pools must ignore them.</summary>
+    public static bool IsShopAlias(string id) =>
+        id.EndsWith(AliasSuffix, StringComparison.Ordinal);
+
     public static int EnsureFamilyAliases(string modDir)
     {
         int changed = 0;

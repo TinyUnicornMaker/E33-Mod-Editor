@@ -504,9 +504,9 @@ public static class FullPackKit
         // Auto Curse) need StringTable keys before the locres is built.
         total += LocalizationFixKit.Apply(modDir);
 
-        // ChallengeKit, Permadeath and BurnStackCap are intentionally absent
-        // from the standalone pack path. They are incomplete/broken features
-        // and must never ship in a deployed Expedition Infinity pack.
+        // ChallengeKit and Permadeath are intentionally absent from the
+        // standalone pack path. They are incomplete features and must never
+        // ship in a deployed Expedition Infinity pack.
 
         string? locCulture = null;
         if (!sharedLanguagePacks && language.Code != ModLocalization.English.Code)
@@ -591,25 +591,48 @@ public static class FullPackKit
             foreach (var lang in ModLocalization.Supported.Where(l => l.Code != ModLocalization.English.Code))
             {
                 var cultureDir = Path.Combine(Path.GetFullPath(opt.LanguagePackRoot!), lang.Culture);
-                Directory.CreateDirectory(cultureDir);
-                var packName = $"zz_ExpeditionInfinity_{revision}_{lang.Culture}";
-                ModLocalization.SetLanguage(lang.Code);
-                LocalizationKit.Apply(modDir, lang.Code, log);
-                var issues = LocalizationKit.Validate(lang.Code);
-                if (issues.Count > 0)
-                    log($"[loc] warning: {lang.DisplayName}: {issues.Count} structural issue(s); first: " +
-                        string.Join(" | ", issues.Take(5)));
-                var pak = retoc.PackLanguagePack(modDir, cultureDir, packName, lang.Culture);
-                sharedPacks.Add(pak);
-                log($"  {lang.DisplayName}: {pak}");
-                if (string.Equals(lang.Code, language.Code, StringComparison.OrdinalIgnoreCase))
-                    selectedLanguagePack = pak;
-                // Do not leave the locres in the seed stage: it must never end
-                // up inside the language-neutral .utoc.
-                var locDir = Path.Combine(modDir, "Sandfall", "Content", "Localization");
-                if (Directory.Exists(locDir)) Directory.Delete(locDir, true);
+                try
+                {
+                    Directory.CreateDirectory(cultureDir);
+                    var packName = $"zz_ExpeditionInfinity_{revision}_{lang.Culture}";
+                    ModLocalization.SetLanguage(lang.Code);
+                    LocalizationKit.Apply(modDir, lang.Code, log);
+                    var issues = LocalizationKit.Validate(lang.Code);
+                    if (issues.Count > 0)
+                        log($"[loc] warning: {lang.DisplayName}: {issues.Count} structural issue(s); first: " +
+                            string.Join(" | ", issues.Take(5)));
+                    var pak = retoc.PackLanguagePack(modDir, cultureDir, packName, lang.Culture);
+                    sharedPacks.Add(pak);
+                    log($"  {lang.DisplayName}: {pak}");
+                    if (string.Equals(lang.Code, language.Code, StringComparison.OrdinalIgnoreCase))
+                        selectedLanguagePack = pak;
+                }
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    // A missing culture locres (stripped game install) or an
+                    // untranslated key must not abort a playable seed. The seed
+                    // container is language-neutral and already packed; skip
+                    // that culture's optional locres pak and keep going.
+                    log($"[loc] warning: {lang.DisplayName} language pack skipped: {ex.Message}");
+                }
+                finally
+                {
+                    // Do not leave the locres in the seed stage: it must never
+                    // end up inside the language-neutral .utoc. Run this even
+                    // when Apply failed halfway through.
+                    var locDir = Path.Combine(modDir, "Sandfall", "Content", "Localization");
+                    try { if (Directory.Exists(locDir)) Directory.Delete(locDir, true); }
+                    catch (Exception ex) { log("[loc] warning: could not clean staged locres: " + ex.Message); }
+                    ModLocalization.SetLanguage(ModLocalization.English.Code);
+                }
             }
-            ModLocalization.SetLanguage(ModLocalization.English.Code);
+            if (language.Code != ModLocalization.English.Code && string.IsNullOrEmpty(selectedLanguagePack))
+                log($"[loc] warning: no {language.DisplayName} language pack was built; " +
+                    "the seed stays English. Pick English or repair the game's localization files.");
         }
         if (!string.IsNullOrEmpty(selectedLanguagePack)) packed.Add(selectedLanguagePack);
 

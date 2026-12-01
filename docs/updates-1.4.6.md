@@ -24,8 +24,10 @@ tiers.
 Vanilla family weapons (`Reach*`, `Siren*`, `VD_*`) use family-level item
 identities that the merchant UI cannot resolve. The build now creates normal
 row-id shop aliases for all of them (for example `VD_Lune_2_Shop` and
-`Reacherim_1_Shop`) with cloned item, definition and icon rows. Shops and loot
-reference the aliases while the original tier entries remain unchanged.
+`Reacherim_1_Shop`) with cloned item, definition and icon rows. Shops reference
+the aliases while chests, enemy drops and boss drops keep the vanilla family /
+rank identity, so loot still grants and the spoiler codex never shows a
+`_Shop` name. The original tier entries remain unchanged.
 
 Weapon tier totals are now T1 **23**, T2 **21**, T3 **37**, T4 **29**, T5
 **22**. `DoNotUse` is reduced to **3** rows:

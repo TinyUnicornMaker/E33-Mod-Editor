@@ -2376,11 +2376,12 @@ public static class RandomizerKit
 
     private static StructPropertyData MakeChestEntry(UAsset asset, StructPropertyData dummy, string itemId)
     {
-        // Ranked weapons go in by family name, matching vanilla loot (see
-        // PictosMagnitudeKit.LootReferenceFor). VD DLC rows use a normal
-        // shop-alias identity so the merchant/item UI can resolve them.
-        itemId = PictosMagnitudeKit.LootReferenceFor(
-            WeaponFamilyIdentityKit.AliasFor(itemId));
+        // Chests use the same identity vanilla loot does. Ranked weapons go in
+        // by family name (see PictosMagnitudeKit.LootReferenceFor). The _Shop
+        // aliases exist for merchant rows only: a suffixed row in a chest does
+        // not resolve through the family lookup, so it renders "?" and never
+        // lands in inventory.
+        itemId = PictosMagnitudeKit.LootReferenceFor(itemId);
         asset.AddNameReference(FString.FromString(itemId));
         var ent = (StructPropertyData)dummy.Clone();
         if (Named(ent.Value, "ItemID") is NamePropertyData nm)
@@ -3068,9 +3069,9 @@ public static class RandomizerKit
         // Ranked weapons (Reach*/Siren*_1/2) must be referenced by their bare
         // family name, as vanilla loot does; the suffixed row id renders "?"
         // and never grants (see PictosMagnitudeKit.LootReferenceFor). VD DLC
-        // rows map to normal shop aliases with resolvable identities.
-        itemId = PictosMagnitudeKit.LootReferenceFor(
-            WeaponFamilyIdentityKit.AliasFor(itemId));
+        // rows are rank-specific in vanilla loot and pass through unchanged.
+        // The _Shop aliases belong to merchant rows only.
+        itemId = PictosMagnitudeKit.LootReferenceFor(itemId);
         asset.AddNameReference(FString.FromString(itemId));
         var drop = (StructPropertyData)dummy.Clone();
         var item = Named(drop.Value, "Item") as StructPropertyData;

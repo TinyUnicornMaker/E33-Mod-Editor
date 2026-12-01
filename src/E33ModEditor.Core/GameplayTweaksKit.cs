@@ -31,11 +31,15 @@ public static class GameplayTweaksKit
     public const int VanillaMaxGradientCharges = 3;
     public const int DefaultMaxGradientCharges = 10;
     public const double VanillaBurnMultiplier = 1.0;
-    public const double DefaultBurnMultiplier = 0.66;
+    // Expedition Infinity burn defaults. 0.0975 is the k=3.0 calibration for
+    // "100 stacks ≈ 3 basic attacks per tick" at the burn graph's reference
+    // stats (Atk 400 / Def 300); see GeneratorProfile.ToTweaks.
+    public const double DefaultBurnMultiplier = 0.0975;
     public const double VanillaBurnPlayerScale = 0.2;
     public const double DefaultBurnPlayerScale = 0.01;
     public const int VanillaBurnDuration = 3;
     public const double VanillaBurnTailOff = 2.0;
+    public const double DefaultBurnTailOff = 3.0;
     public const double VanillaDodgeWindow = 0.22;
     public const double VanillaParryWindow = 0.15;
     public const int VanillaAttributeCap = 99;
@@ -91,7 +95,7 @@ public static class GameplayTweaksKit
         public double BurnMultiplier { get; set; } = DefaultBurnMultiplier;
         public double BurnPlayerScale { get; set; } = DefaultBurnPlayerScale;
         public int BurnDuration { get; set; } = VanillaBurnDuration;
-        public double BurnTailOff { get; set; } = VanillaBurnTailOff;
+        public double BurnTailOff { get; set; } = DefaultBurnTailOff;
         public double DodgeWindow { get; set; } = VanillaDodgeWindow;
         public double ParryWindow { get; set; } = VanillaParryWindow;
 
@@ -316,10 +320,10 @@ public static class GameplayTweaksKit
             MaxShields = o.Value<int?>("MaxShields") ?? VanillaMaxShields;
             LuminaPerLevel = o.Value<int?>("LuminaPerLevel") ?? 2;
             MaxGradientCharges = Math.Clamp(o.Value<int?>("MaxGradientCharges") ?? DefaultMaxGradientCharges, 1, 99);
-            BurnMultiplier = o.Value<double?>("BurnMultiplier") ?? VanillaBurnMultiplier;
+            BurnMultiplier = o.Value<double?>("BurnMultiplier") ?? DefaultBurnMultiplier;
             BurnPlayerScale = o.Value<double?>("BurnPlayerScale") ?? DefaultBurnPlayerScale;
             BurnDuration = Math.Clamp(o.Value<int?>("BurnDuration") ?? VanillaBurnDuration, 1, 20);
-            BurnTailOff = o.Value<double?>("BurnTailOff") ?? VanillaBurnTailOff;
+            BurnTailOff = o.Value<double?>("BurnTailOff") ?? DefaultBurnTailOff;
             BurnTailOff = Math.Clamp(BurnTailOff, 0, 10);
             DodgeWindow = o.Value<double?>("DodgeWindow") ?? VanillaDodgeWindow;
             ParryWindow = o.Value<double?>("ParryWindow") ?? VanillaParryWindow;

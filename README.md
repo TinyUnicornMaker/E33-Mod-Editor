@@ -20,7 +20,7 @@ CUE4PARSE_SKIP_NATIVE=true dotnet publish src/E33Packer.App/E33Packer.App.csproj
   -p:IncludeNativeLibrariesForSelfExtract=true \
   -p:IncludeAllContentForSelfExtract=true \
   -p:DebugType=None -p:PublishTrimmed=false \
-  -o dist/application/1.4.6/linux
+  -o dist/application/1.4.7/linux
 
 # Windows x64 (run on Windows, or use the GitHub Actions Windows job)
 $env:CUE4PARSE_SKIP_NATIVE="true"
@@ -30,5 +30,5 @@ dotnet publish src/E33Packer.App/E33Packer.App.csproj `
   -p:IncludeNativeLibrariesForSelfExtract=true `
   -p:IncludeAllContentForSelfExtract=true `
   -p:DebugType=None -p:PublishTrimmed=false `
-  -o dist/application/1.4.6/windows
+  -o dist/application/1.4.7/windows
 ```

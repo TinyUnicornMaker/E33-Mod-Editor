@@ -101,7 +101,10 @@ public sealed class BalanceOptions
             DamageCaps = true,
             DamageCapsConfig = DamageCaps.Clone(),
             FreeAimPenalty = FreeAimPenalty,
-            BurnMultiplier = 0.075,
+            // 100 stacks ≈ 3 basic attacks per tick at the burn graph's
+            // reference stats (Atk 400 / Def 300): 0.075 is the k=2.0
+            // calibration, and the shipped k=3.0 tail-off needs ×1.3.
+            BurnMultiplier = 0.0975,
             BurnPlayerScale = 0.01,
             BurnDuration = 3,
             BurnTailOff = 3.0,

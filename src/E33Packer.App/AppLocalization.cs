@@ -102,8 +102,8 @@ internal static class AppLocalization
                 ["vanilla 0.22"] = "origine 0,22",
                 ["Packed {0} ({1} edits) into {2}"] = "Pack {0} créé ({1} modifications) dans {2}",
                 ["Packed {0} ({1} edits); library {2}; installed in {3}"] = "Pack {0} créé ({1} modifications) ; bibliothèque {2} ; installé dans {3}",
-                ["Max AP 21 · 3 consecutive turns · max Foretell 30 · max shields 5 · burn 0.075 / 0.01 / 3 turns · crit addend 1.5 with crit-rate scaling. Use the full editor for experimental changes."] =
-                    "AP max 21 · 3 tours consécutifs · Prévision max 30 · boucliers max 5 · brûlure 0,075 / 0,01 / 3 tours · bonus critique 1,5 avec mise à l'échelle du taux critique. Utilisez l'éditeur complet pour les changements expérimentaux.",
+                ["Max AP 21 · 3 consecutive turns · max Foretell 30 · max shields 5 · burn 0.0975 / 0.01 / 3 turns · crit addend 1.5 with crit-rate scaling. Use the full editor for experimental changes."] =
+                    "AP max 21 · 3 tours consécutifs · Prévision max 30 · boucliers max 5 · brûlure 0,0975 / 0,01 / 3 tours · bonus critique 1,5 avec mise à l'échelle du taux critique. Utilisez l'éditeur complet pour les changements expérimentaux.",
                 ["Build a seed pack for Expedition Infinity."] = "Créez un pack de graine pour Expedition Infinity.",
                 ["Core movesets, pictos and weapons are always included. The seed controls loot, stats and encounters."] =
                     "Les compétences, pictos et armes de base sont toujours inclus. La graine contrôle le butin, les statistiques et les rencontres.",
@@ -562,8 +562,8 @@ internal static class AppLocalization
                 ["× (0.5 = half, 2 = double)"] = "× (0,5 = moitié, 2 = double)",
                 ["0.5 halves regular Lumina drops; 2 doubles them. Dialogue rewards are not changed."] =
                     "0,5 divise par deux les Lumina normaux ; 2 les double. Les récompenses de dialogue sont inchangées.",
-                ["Max AP 21 · 3 consecutive turns · max Foretell 30 · max shields 5 · burn 0.075 / 0.01 / 3 turns · crit addend 1.5 with crit-rate scaling. These values are fixed in the generator."] =
-                    "AP max 21 · 3 tours consécutifs · Présage max 30 · max. 5 boucliers · brûlure 0,075 / 0,01 / 3 tours · bonus critique 1,5 avec mise à l'échelle du taux critique. Ces valeurs sont fixes dans le générateur.",
+                ["Max AP 21 · 3 consecutive turns · max Foretell 30 · max shields 5 · burn 0.0975 / 0.01 / 3 turns · crit addend 1.5 with crit-rate scaling. These values are fixed in the generator."] =
+                    "AP max 21 · 3 tours consécutifs · Présage max 30 · max. 5 boucliers · brûlure 0,0975 / 0,01 / 3 tours · bonus critique 1,5 avec mise à l'échelle du taux critique. Ces valeurs sont fixes dans le générateur.",
                 ["Regular Nevrons"] = "Nevrons normaux",
                 ["Bosses"] = "Boss",
                 ["Rolled stat bands and extra adjustments for regular Nevrons."] =
@@ -1005,8 +1005,8 @@ internal static class AppLocalization
                 ["Game files not found in that folder."] = "Nie znaleziono plików gry w tym folderze.",
                 ["Install folder (created if missing)"] = "Folder instalacji (tworzony, jeśli go nie ma)",
                 ["Install folder is not writable."] = "Folder instalacji nie pozwala na zapis.",
-                ["Max AP 21 · 3 consecutive turns · max Foretell 30 · max shields 5 · burn 0.075 / 0.01 / 3 turns · crit addend 1.5 with crit-rate scaling. Use the full editor for experimental changes."] =
-                    "Maks. AP 21 · 3 tury pod rząd · maks. Przepowiednia 30 · maks. tarcze 5 · podpalenie 0,075 / 0,01 / 3 tury · bonus kryta 1,5 ze skalowaniem od szansy kryta. Do eksperymentów użyj pełnego edytora.",
+                ["Max AP 21 · 3 consecutive turns · max Foretell 30 · max shields 5 · burn 0.0975 / 0.01 / 3 turns · crit addend 1.5 with crit-rate scaling. Use the full editor for experimental changes."] =
+                    "Maks. AP 21 · 3 tury pod rząd · maks. Przepowiednia 30 · maks. tarcze 5 · podpalenie 0,0975 / 0,01 / 3 tury · bonus kryta 1,5 ze skalowaniem od szansy kryta. Do eksperymentów użyj pełnego edytora.",
                 ["New seed"] = "Nowe ziarno",
                 ["Profile loaded."] = "Profil wczytany.",
                 ["Profile saved."] = "Profil zapisany.",
@@ -1081,8 +1081,8 @@ internal static class AppLocalization
                 ["× (0.5 = half, 2 = double)"] = "× (0,5 = połowa, 2 = podwójnie)",
                 ["0.5 halves regular Lumina drops; 2 doubles them. Dialogue rewards are not changed."] =
                     "0,5 zmniejsza o połowę zwykłe Luminy; 2 podwaja je. Nagrody z dialogów pozostają bez zmian.",
-                ["Max AP 21 · 3 consecutive turns · max Foretell 30 · max shields 5 · burn 0.075 / 0.01 / 3 turns · crit addend 1.5 with crit-rate scaling. These values are fixed in the generator."] =
-                    "Maks. AP 21 · 3 tury pod rząd · maks. Przepowiednia 30 · maks. 5 osłon · płonięcie 0,075 / 0,01 / 3 tury · bonus kryta 1,5 ze skalowaniem od szansy kryta. Te wartości są stałe w generatorze.",
+                ["Max AP 21 · 3 consecutive turns · max Foretell 30 · max shields 5 · burn 0.0975 / 0.01 / 3 turns · crit addend 1.5 with crit-rate scaling. These values are fixed in the generator."] =
+                    "Maks. AP 21 · 3 tury pod rząd · maks. Przepowiednia 30 · maks. 5 osłon · płonięcie 0,0975 / 0,01 / 3 tury · bonus kryta 1,5 ze skalowaniem od szansy kryta. Te wartości są stałe w generatorze.",
                 ["Regular Nevrons"] = "Zwykłe Nevrony",
                 ["Bosses"] = "Bossowie",
                 ["Rolled stat bands and extra adjustments for regular Nevrons."] =
@@ -1576,8 +1576,8 @@ internal static class AppLocalization
                 ["× (0.5 = half, 2 = double)"] = "× (0,5 = половина, 2 = вдвое)",
                 ["0.5 halves regular Lumina drops; 2 doubles them. Dialogue rewards are not changed."] =
                     "0,5 уменьшает обычную Люмину вдвое; 2 удваивает её. Награды из диалогов не меняются.",
-                ["Max AP 21 · 3 consecutive turns · max Foretell 30 · max shields 5 · burn 0.075 / 0.01 / 3 turns · crit addend 1.5 with crit-rate scaling. These values are fixed in the generator."] =
-                    "Макс. ОД 21 · 3 хода подряд · макс. предвестье 30 · макс. 5 щитов · ожог 0,075 / 0,01 / 3 хода · бонус крита 1,5 с масштабированием от шанса крита. Эти значения фиксированы в генераторе.",
+                ["Max AP 21 · 3 consecutive turns · max Foretell 30 · max shields 5 · burn 0.0975 / 0.01 / 3 turns · crit addend 1.5 with crit-rate scaling. These values are fixed in the generator."] =
+                    "Макс. ОД 21 · 3 хода подряд · макс. предвестье 30 · макс. 5 щитов · ожог 0,0975 / 0,01 / 3 хода · бонус крита 1,5 с масштабированием от шанса крита. Эти значения фиксированы в генераторе.",
                 ["Regular Nevrons"] = "Обычные Невроны",
                 ["Bosses"] = "Боссы",
                 ["Rolled stat bands and extra adjustments for regular Nevrons."] =
@@ -1653,8 +1653,8 @@ internal static class AppLocalization
                 ["vanilla 0.22"] = "обычное 0,22",
                 ["Packed {0} ({1} edits) into {2}"] = "Пакет {0} создан ({1} изменений) в {2}",
                 ["Packed {0} ({1} edits); library {2}; installed in {3}"] = "Пакет {0} создан ({1} изменений); библиотека {2}; установлен в {3}",
-                ["Max AP 21 · 3 consecutive turns · max Foretell 30 · max shields 5 · burn 0.075 / 0.01 / 3 turns · crit addend 1.5 with crit-rate scaling. Use the full editor for experimental changes."] =
-                    "Макс. AP 21 · 3 хода подряд · макс. Предвидение 30 · макс. щиты 5 · горение 0,075 / 0,01 / 3 хода · бонус крита 1,5 с масштабированием от шанса крита. Для экспериментов используйте полный редактор.",
+                ["Max AP 21 · 3 consecutive turns · max Foretell 30 · max shields 5 · burn 0.0975 / 0.01 / 3 turns · crit addend 1.5 with crit-rate scaling. Use the full editor for experimental changes."] =
+                    "Макс. AP 21 · 3 хода подряд · макс. Предвидение 30 · макс. щиты 5 · горение 0,0975 / 0,01 / 3 хода · бонус крита 1,5 с масштабированием от шанса крита. Для экспериментов используйте полный редактор.",
             },
             ["es"] = new(StringComparer.Ordinal)
             {
@@ -1866,8 +1866,8 @@ internal static class AppLocalization
                 ["Lumina multiplier"] = "Multiplicador de lumina",
                 ["Lumina points per level"] = "Puntos de lumina por nivel",
                 ["Mask Keeper keeps the full moveset"] = "El Guardián de las Máscaras conserva todos sus movimientos",
-                ["Max AP 21 · 3 consecutive turns · max Foretell 30 · max shields 5 · burn 0.075 / 0.01 / 3 turns · crit addend 1.5 with crit-rate scaling. These values are fixed in the generator."] = "PA máx. 21 · 3 turnos consecutivos · Augurio máx. 30 · escudos máx. 5 · quemadura 0.075 / 0.01 / 3 turnos · bonus de crítico 1.5 con escalado de la tasa de crítico. Estos valores son fijos en el generador.",
-                ["Max AP 21 · 3 consecutive turns · max Foretell 30 · max shields 5 · burn 0.075 / 0.01 / 3 turns · crit addend 1.5 with crit-rate scaling. Use the full editor for experimental changes."] = "PA máx. 21 · 3 turnos consecutivos · Augurio máx. 30 · escudos máx. 5 · quemadura 0.075 / 0.01 / 3 turnos · bonus de crítico 1.5 con escalado de la tasa de crítico. Usa el editor completo para los cambios experimentales.",
+                ["Max AP 21 · 3 consecutive turns · max Foretell 30 · max shields 5 · burn 0.0975 / 0.01 / 3 turns · crit addend 1.5 with crit-rate scaling. These values are fixed in the generator."] = "PA máx. 21 · 3 turnos consecutivos · Augurio máx. 30 · escudos máx. 5 · quemadura 0.0975 / 0.01 / 3 turnos · bonus de crítico 1.5 con escalado de la tasa de crítico. Estos valores son fijos en el generador.",
+                ["Max AP 21 · 3 consecutive turns · max Foretell 30 · max shields 5 · burn 0.0975 / 0.01 / 3 turns · crit addend 1.5 with crit-rate scaling. Use the full editor for experimental changes."] = "PA máx. 21 · 3 turnos consecutivos · Augurio máx. 30 · escudos máx. 5 · quemadura 0.0975 / 0.01 / 3 turnos · bonus de crítico 1.5 con escalado de la tasa de crítico. Usa el editor completo para los cambios experimentales.",
                 ["Max HP ×"] = "PV máx. ×",
                 ["Max battle proc cards"] = "Máx. de cartas de efecto en combate",
                 ["Max enemies per battle"] = "Máx. enemigos por combate",
@@ -2293,8 +2293,8 @@ internal static class AppLocalization
                 ["Lumina multiplier"] = "灵光倍率",
                 ["Lumina points per level"] = "每级灵光点",
                 ["Mask Keeper keeps the full moveset"] = "守面保留完整招式",
-                ["Max AP 21 · 3 consecutive turns · max Foretell 30 · max shields 5 · burn 0.075 / 0.01 / 3 turns · crit addend 1.5 with crit-rate scaling. These values are fixed in the generator."] = "最大行动点 21 · 连续 3 回合 · 最大先见 30 · 最大护盾 5 · 着火 0.075 / 0.01 / 3 回合 · 暴击加成 1.5，随暴击率提升。这些数值在生成器中固定。",
-                ["Max AP 21 · 3 consecutive turns · max Foretell 30 · max shields 5 · burn 0.075 / 0.01 / 3 turns · crit addend 1.5 with crit-rate scaling. Use the full editor for experimental changes."] = "最大行动点 21 · 连续 3 回合 · 最大先见 30 · 最大护盾 5 · 着火 0.075 / 0.01 / 3 回合 · 暴击加成 1.5，随暴击率提升。如需试验性改动，请使用完整编辑器。",
+                ["Max AP 21 · 3 consecutive turns · max Foretell 30 · max shields 5 · burn 0.0975 / 0.01 / 3 turns · crit addend 1.5 with crit-rate scaling. These values are fixed in the generator."] = "最大行动点 21 · 连续 3 回合 · 最大先见 30 · 最大护盾 5 · 着火 0.0975 / 0.01 / 3 回合 · 暴击加成 1.5，随暴击率提升。这些数值在生成器中固定。",
+                ["Max AP 21 · 3 consecutive turns · max Foretell 30 · max shields 5 · burn 0.0975 / 0.01 / 3 turns · crit addend 1.5 with crit-rate scaling. Use the full editor for experimental changes."] = "最大行动点 21 · 连续 3 回合 · 最大先见 30 · 最大护盾 5 · 着火 0.0975 / 0.01 / 3 回合 · 暴击加成 1.5，随暴击率提升。如需试验性改动，请使用完整编辑器。",
                 ["Max HP ×"] = "最大生力 ×",
                 ["Max battle proc cards"] = "战斗触发卡牌上限",
                 ["Max enemies per battle"] = "每场战斗最大敌人数",

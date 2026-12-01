@@ -5,6 +5,20 @@ update. Each entry links to the detailed change document where one exists.
 Version tags in this repository begin at `v1.3.3`; the pre-tag history is noted
 at the bottom.
 
+## 1.4.7 — 2026-12-01 — burn and loot fixes
+
+**Detail:** [updates-1.4.7.md](updates-1.4.7.md) ·
+[release notes](release-notes-1.4.7.md)
+
+- Program-only release; no Easy/Normal/Hard seed-pack bundle.
+- Standard burn recalibrated to 0.0975 multiplier with 3.0 tail-off.
+- Unfinished burn stack-cap experiment and generator option removed.
+- Shop-only `_Shop` aliases no longer leak into chests, enemy drops or boss
+  drops; spoiler codex also hides them.
+- Shared language packs skip a missing/untranslated culture instead of aborting
+  the whole build.
+- Pack revision: `_v1.4.7_P`.
+
 ## 1.4.6 — 2026-11-28 — weapon tier repair and one tier source
 
 **Detail:** [updates-1.4.6.md](updates-1.4.6.md)

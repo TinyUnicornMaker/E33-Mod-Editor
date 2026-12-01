@@ -95,11 +95,15 @@ Current differences (old standalone vs the current shipped preset):
 | Crit damage addend | 0.5 (×1.5) | 1.5 (×2.5) |
 | Attribute cap | 99 | 333 |
 | Max shields | 9 | 5 |
-| Burn multiplier | 0.66 | 0.075 |
+| Burn multiplier | 0.66 | 0.0975 |
 | Burn tail-off | 2.0 | 3.0 |
 | Tighten dodge/parry | false | true (0.165 / 0.1125) |
 | Tutorials off | true | true |
 | Party of Five | off | on |
+
+> The current `GameplayTweaksKit.Settings` defaults now match the preset's burn
+> values (0.0975 / 0.01 / 3 turns / 3.0). The `0.66` Burn multiplier above is
+> what the old standalone actually shipped with, not the current code default.
 
 `CritRateDamageScaling` is **true in both** the code defaults and the current
 preset. The old standalone therefore does apply the crit-rate → crit-damage
@@ -444,7 +448,7 @@ are not exposed in v1:
 | Max gradient charges 10 | HUD rebuild + balance |
 | Crit damage addend 1.5 | Core crit design |
 | Crit-rate damage scaling on | Core crit design |
-| Burn 0.075 / player 0.01 / 3 turns / tail-off 3.0 | Burn is a core damage path |
+| Burn 0.0975 / player 0.01 / 3 turns / tail-off 3.0 | Burn is a core damage path |
 
 **The crit-rate patch is explicitly part of the core.** It is already in v7
 (verified above) and must stay in every generated pack:
@@ -659,7 +663,7 @@ Create one `ExpeditionPreset` (in Core or a shared `Generator` project) with:
 | MaxForetell / MaxShields | 30 / 5 |
 | MaxGradientCharges | 10 |
 | CritDamageIncrease / CritRateDamageScaling | 1.5 / true |
-| BurnMultiplier / BurnPlayerScale / BurnDuration / BurnTailOff | 0.075 / 0.01 / 3 / 3.0 |
+| BurnMultiplier / BurnPlayerScale / BurnDuration / BurnTailOff | 0.0975 / 0.01 / 3 / 3.0 |
 | DodgeWindow / ParryWindow / TightenDefenseWindows | 0.165 / 0.1125 / true |
 | Permadeath | **false, always** (feature not completed) |
 | BuffRegularEnemies / ReduceLuminaDrops | false / false |

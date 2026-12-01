@@ -37,6 +37,12 @@ public sealed class GeneratorPresetTests
         Assert.AreEqual(10, tweaks.MaxGradientCharges);
         Assert.AreEqual(1.5f, tweaks.CritDamageIncrease);
         Assert.IsTrue(tweaks.CritRateDamageScaling);
+        // Burn: 0.0975 is the k=3.0 calibration for "100 stacks ≈ 3 basic
+        // attacks per tick" at the burn graph's Atk 400 / Def 300 reference.
+        Assert.AreEqual(0.0975, tweaks.BurnMultiplier, 1e-9);
+        Assert.AreEqual(0.01, tweaks.BurnPlayerScale, 1e-9);
+        Assert.AreEqual(3, tweaks.BurnDuration);
+        Assert.AreEqual(3.0, tweaks.BurnTailOff, 1e-9);
         Assert.IsFalse(tweaks.Permadeath);
         Assert.IsTrue(tweaks.InstantPictoMastery);
         Assert.IsTrue(tweaks.LimitPictoPopups);
@@ -46,6 +52,19 @@ public sealed class GeneratorPresetTests
         Assert.IsFalse(profile.Randomizer.BattleGroups);
         Assert.IsFalse(profile.Randomizer.RandomBattles);
         Assert.AreEqual(5, profile.Randomizer.MaxEnemiesPerBattle);
+    }
+
+    [TestMethod]
+    public void DefaultGameplayTweaks_MatchExpeditionBurnPreset()
+    {
+        var defaults = new GameplayTweaksKit.Settings();
+        var preset = GeneratorPresets.Create(GeneratorPresets.Expedition, 123456)
+            .Balance.ToTweaks(new QoLOptions());
+
+        Assert.AreEqual(preset.BurnMultiplier, defaults.BurnMultiplier, 1e-9);
+        Assert.AreEqual(preset.BurnPlayerScale, defaults.BurnPlayerScale, 1e-9);
+        Assert.AreEqual(preset.BurnDuration, defaults.BurnDuration);
+        Assert.AreEqual(preset.BurnTailOff, defaults.BurnTailOff, 1e-9);
     }
 
     [TestMethod]
@@ -91,7 +110,6 @@ public sealed class GeneratorPresetTests
             .Select(p => p.Name)
             .ToList();
         CollectionAssert.DoesNotContain(optionNames, "EnableChallenges");
-        CollectionAssert.DoesNotContain(optionNames, "BurnStackCap");
     }
 
     [TestMethod]
@@ -257,9 +275,9 @@ public sealed class GeneratorOptionMappingTests
     [TestMethod]
     public void PackName_MatchesShippedV13Containers()
     {
-        Assert.AreEqual("_v1.4.6", GeneratorInfo.PackRevision);
-        Assert.AreEqual("ExpeditionInfinity_123456_v1.4.6_P", GeneratorInfo.PackName(123456));
-        Assert.AreEqual("ExpeditionInfinity_7539815_v1.4.6_P", GeneratorInfo.PackName(7539815));
+        Assert.AreEqual("_v1.4.7", GeneratorInfo.PackRevision);
+        Assert.AreEqual("ExpeditionInfinity_123456_v1.4.7_P", GeneratorInfo.PackName(123456));
+        Assert.AreEqual("ExpeditionInfinity_7539815_v1.4.7_P", GeneratorInfo.PackName(7539815));
     }
 
     [TestMethod]
