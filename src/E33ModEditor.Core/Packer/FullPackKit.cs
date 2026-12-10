@@ -403,6 +403,16 @@ public static class FullPackKit
             total += RandomizerKit.Apply(modDir, rando, catalog, extra);
         }
 
+        // Boss pools are scaled by the randomizer's monster-stat curve. Several
+        // boss self-heals are percentages of max HP, so divide those heals by
+        // five while the boosted pools are in effect.
+        if (rando.MonsterStats)
+        {
+            log("Reducing boss self-heal rates…");
+            total += EnemyHealingKit.Apply(modDir, log);
+            EnemyHealingKit.Verify(modDir);
+        }
+
         log("Petank defense…");
         total += PetankDefenseKit.Apply(modDir);
 

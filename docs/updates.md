@@ -5,6 +5,21 @@ update. Each entry links to the detailed change document where one exists.
 Version tags in this repository begin at `v1.3.3`; the pre-tag history is noted
 at the bottom.
 
+## 1.4.9 — 2026-12-10 — party formations and boss healing
+
+**Detail:** [updates-1.4.9.md](updates-1.4.9.md) ·
+[release notes](release-notes-1.4.9.md)
+
+- First shipped release since 1.4.7; includes the unreleased 1.4.8 party
+  formation work.
+- Party of Five supports the two-row and C-shape formations. The C-shape fills
+  1→5 left to right, opens toward the enemies and disables back-row damage.
+- Boss self-heals inflated by the HP curve are cut to one-fifth: Mask Keeper
+  Joy mask 10% → 2%, Visages heal mask 5% → 1%, Jovial Moissonneuse 20% → 4%
+  max HP.
+- Generator profiles and build manifests record the selected formation.
+- Pack revision: `_v1.4.9_P`.
+
 ## 1.4.8 — 2026-12-09 — party formations
 
 **Detail:** [updates-1.4.8.md](updates-1.4.8.md) ·

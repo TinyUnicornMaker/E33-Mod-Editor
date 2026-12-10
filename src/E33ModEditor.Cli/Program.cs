@@ -129,6 +129,7 @@ try
         "random-battles" => CmdRandomBattles(args),
         "random-battles-smoke" => CmdRandomBattlesSmoke(args),
         "row-damage-smoke" => CmdRowDamageSmoke(args),
+        "enemy-heal-smoke" => CmdEnemyHealSmoke(args),
         "damage-cap-smoke" => CmdDamageCapSmoke(args),
         "level-cap-smoke" => CmdLevelCapSmoke(args),
         "free-aim-smoke" => CmdFreeAimSmoke(args),
@@ -9881,6 +9882,60 @@ static int CmdRowDamageSmoke(string[] args)
     return fails == 0 ? 0 : 1;
 }
 
+static int CmdEnemyHealSmoke(string[] args)
+{
+    var dir = Path.Combine(EditorPaths.RepoRoot, "work", "mod_enemyhealsmoke");
+    if (Directory.Exists(dir)) Directory.Delete(dir, true);
+    Directory.CreateDirectory(dir);
+
+    int checks = 0, fails = 0;
+    void Check(bool ok, string msg)
+    {
+        checks++;
+        Console.WriteLine((ok ? "ok   " : "FAIL ") + msg);
+        if (!ok) fails++;
+    }
+
+    try
+    {
+        int n = EnemyHealingKit.Apply(dir, m => Console.WriteLine(m));
+        Check(n == 3, $"applied {n} heal edit(s) (want 3)");
+        EnemyHealingKit.Verify(dir);
+        Check(true, "enemy-heal Verify() passes");
+
+        int again = EnemyHealingKit.Apply(dir, _ => { });
+        Check(again == 0, "second apply is a no-op");
+
+        var tablePath = FileCopy.FindUnder(dir, EnemyHealingKit.SkillTable + ".uasset");
+        Check(tablePath is not null, "staged " + EnemyHealingKit.SkillTable);
+        if (tablePath is not null)
+        {
+            var ed = new DataTableEditor(tablePath);
+            double Value(string id) => ed.Table.Table.Data
+                .Where(r => DataTableEditor.CleanName(r.Name) == id)
+                .SelectMany(r => r.Value)
+                .OfType<UAssetAPI.PropertyTypes.Objects.DoublePropertyData>()
+                .FirstOrDefault()?.Value ?? -1;
+            Check(Math.Abs(Value("MF_MaskKeeper_JoyMaskSkill") - 0.02) < 1e-6,
+                $"Mask Keeper Joy heal = {Value("MF_MaskKeeper_JoyMaskSkill"):0.####} (want 0.02)");
+            Check(Math.Abs(Value("MF_Axon_Visages_HealMaskHeal") - 0.01) < 1e-6,
+                $"Visages heal mask = {Value("MF_Axon_Visages_HealMaskHeal"):0.####} (want 0.01)");
+        }
+
+        Check(FileCopy.FindUnder(dir, EnemyHealingKit.MoissonneuseMaskJoyBp + ".uasset") is not null,
+            "staged " + EnemyHealingKit.MoissonneuseMaskJoyBp);
+    }
+    catch (Exception ex)
+    {
+        Check(false, "verification threw: " + ex.Message);
+    }
+
+    Console.WriteLine(fails == 0
+        ? $"[enemy-heal-smoke] {checks} checks passed"
+        : $"[enemy-heal-smoke] {fails}/{checks} FAILED");
+    return fails == 0 ? 0 : 1;
+}
+
 static int CmdDamageCapSmoke(string[] args)
 {
     var dir = Path.Combine(EditorPaths.RepoRoot, "work", "mod_damagecapsmoke");
@@ -12073,6 +12128,7 @@ static int CmdDumpImports(string[] args)
                                  re-roll the encounter on every battle start (experimental)
           random-battles-smoke   runtime variants + PossibleEncounters + StartBattle check
           row-damage-smoke       stage + verify the back-row damage patch (no game files)
+          enemy-heal-smoke       stage + verify the boss self-heal ÷5 patch (no game files)
           damage-cap-smoke       stage + verify source damage caps (all DamageReason values,
                                  locked + Ultima Power) and crit composition
           level-cap-smoke        stage + verify level/attribute tables cover 1000 without extra rows
