@@ -460,7 +460,7 @@ public static class FullPackKit
             total += PartyFiveKit.Apply(modDir, partyFive, log);
         }
 
-        if (partyFive.Enabled)
+        if (partyFive.Enabled && !partyFive.IsCShape)
         {
             var rowDamage = RowDamageKit.Settings.Load();
             if (rowDamage.Enabled)
@@ -468,6 +468,10 @@ public static class FullPackKit
                 log("Back-row damage…");
                 total += RowDamageKit.Apply(modDir, partyFive, rowDamage, log);
             }
+        }
+        else if (partyFive.Enabled)
+        {
+            log("[rowdamage] skipped: C-shape formation has no front/back rows");
         }
 
         // Per-slot coloured hover glow. Runs after Party of Five / row damage so

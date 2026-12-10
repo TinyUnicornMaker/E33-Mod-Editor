@@ -243,12 +243,29 @@ public sealed class GeneratorPresetTests
         Assert.AreEqual(GeneratorProfile.CurrentFormat, profile.Format);
         Assert.IsTrue(profile.Balance.BuffRegularEnemies);
         Assert.AreEqual("none", profile.QoL.PictoMastery);
+        Assert.AreEqual("TwoRow", profile.PartyFormation);
+    }
+
+    [TestMethod]
+    public void PartyFormation_SupportsTwoRowAndCShape()
+    {
+        var profile = GeneratorPresets.Create(GeneratorPresets.Expedition, 123);
+        Assert.AreEqual("TwoRow", profile.PartyFormation);
+        Assert.AreEqual(PartyFiveKit.FormationKind.TwoRow, profile.GetPartyFormationKind());
+        Assert.AreEqual(PartyFiveKit.FormationKind.TwoRow,
+            profile.CreatePartyFiveSettings().Shape);
+
+        profile.PartyFormation = "CShape";
+        var settings = profile.CreatePartyFiveSettings();
+        Assert.IsTrue(settings.Enabled);
+        Assert.AreEqual(PartyFiveKit.FormationKind.CShape, settings.Shape);
     }
 
     [TestMethod]
     public void Profile_RoundTripsThroughJson()
     {
         var original = GeneratorPresets.Create(GeneratorPresets.Brutal, 987654);
+        original.PartyFormation = "CShape";
         original.QoL.LightStainWildcard = true;
         original.QoL.PictoPopupCap = 7;
         original.Randomizer.MaxEnemiesPerBattle = 8;
@@ -260,6 +277,8 @@ public sealed class GeneratorPresetTests
         Assert.IsNotNull(loaded);
         Assert.AreEqual(original.Name, loaded.Name);
         Assert.AreEqual(987654, loaded.Seed);
+        Assert.AreEqual("CShape", loaded.PartyFormation);
+        Assert.AreEqual(PartyFiveKit.FormationKind.CShape, loaded.GetPartyFormationKind());
         Assert.AreEqual(original.Balance.LevelCap, loaded.Balance.LevelCap);
         Assert.AreEqual(original.Balance.AttributeCap, loaded.Balance.AttributeCap);
         Assert.AreEqual(original.QoL.PictoPopupCap, loaded.QoL.PictoPopupCap);
@@ -275,9 +294,9 @@ public sealed class GeneratorOptionMappingTests
     [TestMethod]
     public void PackName_MatchesShippedV13Containers()
     {
-        Assert.AreEqual("_v1.4.7", GeneratorInfo.PackRevision);
-        Assert.AreEqual("ExpeditionInfinity_123456_v1.4.7_P", GeneratorInfo.PackName(123456));
-        Assert.AreEqual("ExpeditionInfinity_7539815_v1.4.7_P", GeneratorInfo.PackName(7539815));
+        Assert.AreEqual("_v1.4.8", GeneratorInfo.PackRevision);
+        Assert.AreEqual("ExpeditionInfinity_123456_v1.4.8_P", GeneratorInfo.PackName(123456));
+        Assert.AreEqual("ExpeditionInfinity_7539815_v1.4.8_P", GeneratorInfo.PackName(7539815));
     }
 
     [TestMethod]

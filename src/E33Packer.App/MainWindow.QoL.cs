@@ -12,11 +12,29 @@ public sealed partial class MainWindow
     {
         return Stack(
             Note(T("Convenience changes. Core balance is unchanged.")),
+            Card(BuildPartyFormationCard()),
             Card(BuildPictoQolCard()),
             Card(BuildBattleProcCard()),
             Card(BuildTargetGlowCard()),
             Card(BuildWeaponQolCard()),
             Card(BuildBuildQolCard()));
+    }
+
+    private Control BuildPartyFormationCard()
+    {
+        var cshape = _profile.GetPartyFormationKind() == PartyFiveKit.FormationKind.CShape;
+        return Stack(
+            Head(T("Party formation")),
+            Note(T("Party of Five always fields all five members. Choose the two-row layout or the C-shape crescent.")),
+            ComboRow(T("Formation"),
+                new[]
+                {
+                    T("Two-row (1/2 front, 3/5/4 back)"),
+                    T("C-shape (1-5 left to right, no row damage)"),
+                },
+                cshape ? 1 : 0,
+                i => _profile.PartyFormation = i == 1 ? "CShape" : "TwoRow",
+                T("The C-shape opens toward the enemies. It has no front/back rows, so back-row damage is disabled.")));
     }
 
     private Control BuildPictoQolCard()

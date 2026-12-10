@@ -498,7 +498,7 @@ public class MainViewModel : ViewModelBase
         {
             Id = "party-five",
             Name = "Party of Five",
-            Description = "5-member battle party with a two-row formation, packed into ExpeditionInfinity_P",
+            Description = "5-member battle party with two-row or C-shape formations, packed into ExpeditionInfinity_P",
             Glyph = "❹",
             IsDirectEditor = true,
             Tables = Array.Empty<string>(),

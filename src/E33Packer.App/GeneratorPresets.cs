@@ -22,6 +22,7 @@ public static class GeneratorPresets
             Name = Normalize(name),
             Seed = seed ?? NewSeed(),
             Format = GeneratorProfile.CurrentFormat,
+            PartyFormation = "TwoRow",
         };
         profile.Randomizer.Seed = profile.Seed;
         // V1.3 ships stable rosters: no battle-group growth and no per-battle

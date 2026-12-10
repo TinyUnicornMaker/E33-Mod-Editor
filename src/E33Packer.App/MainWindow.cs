@@ -728,7 +728,7 @@ public sealed partial class MainWindow : Window
             SkillOverhaul = _profile.QoL.ToSkillOverhaul(),
             WeaponBulkUpgrade = _profile.QoL.ToWeaponBulkUpgrade(),
             WeaponDropLevel = _profile.Balance.ToWeaponDropLevel(),
-            PartyFive = new PartyFiveKit.Settings { Enabled = true },
+            PartyFive = _profile.CreatePartyFiveSettings(),
             // The close camera is a separate local toggle in work/firstperson.json;
             // the generator never enables it.
             FirstPerson = new FirstPersonCameraKit.Settings { Enabled = false },
@@ -756,6 +756,8 @@ public sealed partial class MainWindow : Window
         Append("Library: " + options.SeedLibraryRoot);
         Append("Seed:    " + _profile.Seed);
         Append("Profile: " + _profile.Name);
+        Append("Formation: " + (_profile.GetPartyFormationKind() == PartyFiveKit.FormationKind.CShape
+            ? "C-shape" : "Two-row"));
         Append("Language: " + _profile.Language);
 
         try
@@ -1068,6 +1070,7 @@ public sealed partial class MainWindow : Window
                 ["seed"] = result.Seed,
                 ["builtAt"] = DateTime.UtcNow.ToString("o"),
                 ["language"] = _profile.Language,
+                ["partyFormation"] = _profile.PartyFormation,
                 ["packName"] = packName,
                 ["packFiles"] = new JArray(result.PackedFiles.Select(Path.GetFileName)),
                 ["languagePack"] = string.IsNullOrEmpty(result.LanguagePack)
@@ -1591,6 +1594,8 @@ public sealed partial class MainWindow : Window
             WeaponBulkUpgradeKit.BulkLevels);
         p.QoL.SkipTutorials = true;
         p.QoL.LightStainWildcard = false;
+        p.PartyFormation = p.GetPartyFormationKind() == PartyFiveKit.FormationKind.CShape
+            ? "CShape" : "TwoRow";
         p.Language = ModLocalization.Find(p.Language)?.Code ?? "en";
         return p;
     }

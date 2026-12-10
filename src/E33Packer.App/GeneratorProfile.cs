@@ -16,6 +16,25 @@ public sealed class GeneratorProfile
     public int Seed { get; set; } = 123456;
     public string Language { get; set; } = "en";
 
+    /// <summary>"TwoRow" (default) or "CShape". Stored as a string so old
+    /// profiles load without a format bump and the JSON stays readable.</summary>
+    public string PartyFormation { get; set; } = "TwoRow";
+
+    public PartyFiveKit.FormationKind GetPartyFormationKind() =>
+        string.Equals(PartyFormation, "CShape", StringComparison.OrdinalIgnoreCase)
+            ? PartyFiveKit.FormationKind.CShape
+            : PartyFiveKit.FormationKind.TwoRow;
+
+    /// <summary>Applies this profile's formation to a party-kit settings
+    /// object. Pass a loaded settings object to keep tuned offsets.</summary>
+    public PartyFiveKit.Settings CreatePartyFiveSettings(PartyFiveKit.Settings? from = null)
+    {
+        var settings = from ?? new PartyFiveKit.Settings();
+        settings.Enabled = true;
+        settings.Shape = GetPartyFormationKind();
+        return settings;
+    }
+
     public RandomizerKit.Settings Randomizer { get; set; } = new();
     public BalanceOptions Balance { get; set; } = new();
     public QoLOptions QoL { get; set; } = new();

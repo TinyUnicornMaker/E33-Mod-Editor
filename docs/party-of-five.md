@@ -1,9 +1,8 @@
 # Party of Five (5-member battle party submodule)
 
 A 5-member battle party built from vanilla assets only — no third-party mod
-code, assets, or containers. It raises the battle party cap to 5 and fields a
-**two-row formation**: members 1 and 2 in the front row (left to right), and
-members 3, 5 and 4 in the back row (left to right).
+code, assets, or containers. It raises the battle party cap to 5 and offers two
+selectable layouts: the **two-row formation** and a **C-shape crescent**.
 
 > **It is a submodule of the main pack now.** The party patches are folded into
 > `Export/E33ModEditor_P` rather than shipped as a standalone `E33PartyFive_P`.
@@ -11,6 +10,10 @@ members 3, 5 and 4 in the back row (left to right).
 > run `rebuild-mod` / the standalone generator. The standalone `party5 --pack` path still
 > exists for bisecting crashes but is debug-only — never ship it beside the main
 > pack (both would own `AC_jRPG_BattleManager` and shadow each other).
+
+## Formations
+
+### Two-row (default)
 
 ```
                enemies
@@ -25,6 +28,23 @@ members 3, 5 and 4 in the back row (left to right).
 The optional **back-row damage** rule (back row deals and takes ×0.8) is
 documented in [row-damage.md](row-damage.md). Rows are derived from these
 offsets; the default back spots are `{1, 3, 4}`.
+
+### C-shape
+
+The C-shape crescent opens toward the enemies and is filled 1→5 left to right:
+
+```
+               enemies
+            [1]       [5]     wings, forward
+               [2] [4]
+                 [3]          centre, furthest back
+```
+
+Members 1 and 5 are the forward wings, 2 and 4 step back, and 3 is the deepest
+centre. The crescent has **no front/back rows**, so the back-row damage module
+is skipped entirely while it is selected (members deal and take vanilla damage).
+Each layout keeps its own editable offset table in `work/party_five.json`, so
+switching back and forth does not lose tuning.
 
 ## Where the geometry comes from
 
@@ -45,7 +65,14 @@ Y = −212 → −48 → +135 → +321 in that order. So **screen-right is +Y**,
 vanilla party is a line running along Y at −274, +8 and +265 — i.e. screen-left
 to screen-right: characters 1, 2, 3.
 
-With `RemapPartyIndexToBattleSpotIndex = [2,0,3,1,4]` the anchors are:
+`RemapPartyIndexToBattleSpotIndex` is chosen per formation:
+
+| formation | remap | anchors (character 1→5) |
+|---|---|---|
+| Two-row | `[2,0,3,1,4]` | left, centre, left alias, right, centre alias |
+| C-shape | `[2,3,0,4,1]` | left, left alias, centre, centre alias, right |
+
+Two-row anchors:
 
 | character | anchor slot | anchor |
 |---|---|---|
@@ -56,8 +83,10 @@ With `RemapPartyIndexToBattleSpotIndex = [2,0,3,1,4]` the anchors are:
 | 5 | 4 (aliased to 0) | (−230.06, +7.97) |
 
 Characters 1 and 3 share the left-hand anchor, and 2 and 5 the centre one, which
-is why each needs its own offset. Each offset is decomposed through its *own*
-arrow yaw, so a single per-spot table still colocates them correctly.
+is why each needs its own offset. C-shape instead pairs 1/2 on the left anchor
+and 3/4 on the centre one, so the crescent fills left to right. Each offset is
+decomposed through its *own* arrow yaw, so a single per-spot table still
+colocates them correctly.
 
 ## Build
 
@@ -67,9 +96,12 @@ CLI=src/E33ModEditor.Cli/bin/Release/net10.0/E33ModEditor.Cli.dll
 # The supported path: fold the party into the main pack.
 # Enable it once (writes work/party_five.json), then build the combined mod.
 dotnet $CLI party5                 # stage + verify work/mod_party5, save settings
+dotnet $CLI party5 --cshape        # same, selecting the C-shape crescent
+dotnet $CLI party5 --tworow        # same, selecting the two-row layout
 dotnet $CLI rebuild-mod            # pack E33ModEditor_P (camera + party + everything)
 
-# Enable Party of Five in the editor, then build with `rebuild-mod` / the standalone generator.
+# Enable Party of Five in the editor, choose the formation in its tile, then
+# build with `rebuild-mod` / the standalone generator.
 
 # Debug-only bisect ladder (does NOT save settings / is not shipped):
 dotnet $CLI party5 --out work/mod_party5 --no-formation
@@ -94,18 +126,21 @@ dotnet $CLI party5-smoke
 | Asset | Change | Why |
 |---|---|---|
 | `AC_jRPG_CharactersManager` | CDO `MaxCharactersAmountInParty` 3 → 5 | The single int gating `AddCharacterToParty`, `ComputePartyWithExclusions` (battle party build) and the team-menu toggle. |
-| `FL_jRPG_CustomFunctionLibrary` | `RemapPartyIndexToBattleSpotIndex` table `[2,0,1]` → `[2,0,3,1,4]` | Party slots 4/5 previously read past the vanilla 3-entry table. Slots now map 1/2 to the front, 3/4 to the back flanks and 5 to the back centre. |
-| `AC_jRPG_BattleManager` | `GetProperBattleSpawnPointTransform` (spots 3/4 alias vanilla anchors + formation offsets) **and** two hard-coded `3`s in `Spawn Player Character` | Positions the two rows *and* lets the 4th/5th members spawn at all. Offsets are expressed in each spot's own facing frame (`GetForwardVector`/`GetRightVector` of the spot's arrow rotator), so they stay correct on rotated maps and on every map's own spot anchors — no per-map edits needed. |
+| `FL_jRPG_CustomFunctionLibrary` | `RemapPartyIndexToBattleSpotIndex` table `[2,0,1]` → `[2,0,3,1,4]` (two-row) or `[2,3,0,4,1]` (C-shape) | Party slots 4/5 previously read past the vanilla 3-entry table. Two-row maps 1/2 to the front, 3/4 to the back flanks and 5 to the back centre; C-shape maps 1/2 to the left anchor pair, 3/4 to the centre pair and 5 to the right anchor. |
+| `AC_jRPG_BattleManager` | `GetProperBattleSpawnPointTransform` (spots 3/4 alias vanilla anchors + formation offsets) **and** two hard-coded `3`s in `Spawn Player Character` | Positions the selected formation *and* lets the 4th/5th members spawn at all. Offsets are expressed in each spot's own facing frame (`GetForwardVector`/`GetRightVector` of the spot's arrow rotator), so they stay correct on rotated maps and on every map's own spot anchors — no per-map edits needed. |
 | `BP_AICompanion_TargetPointsComponent` | `TargetPoints` array 2 → 4 | World followers are capped at the number of follow points (`Min(companions, points)` in `BP_AICompanion_CompanionManager`); vanilla has two (left/right). See *Overworld followers* below. |
 | `BP_jRPG_Character_World` | the `BP_AICompanion_TargetPointsComponent_GEN_VARIABLE` component template's `TargetPoints` array 2 → 4 | **This is the one that actually applies** — see *Overworld followers* below. |
 | `WBP_GM_TeamOverview3D_Page` | two event-graph literals `3` → `5` | The team menu hard-codes the cap: the *add to party* branch runs only while `CurrentParty.Length < 3`, and the toggle action-bar button is marked forbidden once `CurrentParty.Length >= 3`. Both must move with the party size or the 4th/5th members cannot be selected. |
-| `BP_jRPG_Character_Battle_Base` | `GetBattleSpotIndexLeftToRight_(WhenFacingCharacters)`: player table `[1,0,2]` → `[1,0,2,2,1]` | The enemy table already has four entries; the player table had three, so allies with `BattleSpotIndex` 3/4 read past it. Spot 3 mirrors spot 2's entry (both screen-left), spot 4 uses the middle entry — see *Free-aim yaw clamp* below. This table drives ally targeting/camera left-to-right ordering. |
+| `BP_jRPG_Character_Battle_Base` | `GetBattleSpotIndexLeftToRight_(WhenFacingCharacters)`: player table `[1,0,2]` → `[1,0,2,2,1]` (two-row) or `[1,0,2,2,0]` (C-shape) | The enemy table already has four entries; the player table had three, so allies with `BattleSpotIndex` 3/4 read past it. Two-row: spot 3 mirrors spot 2's entry (both screen-left), spot 4 uses the middle entry. C-shape: centre 1, wings 2/0, mids mirror their own side — see *Free-aim yaw clamp* below. This table drives ally targeting/camera left-to-right ordering. |
 | 10 multi-ally buff skill scripts (8 vanilla + 2 mod clones) | `OnActionEffect`: on a QTE chain with no misses, set the target count to `Array_LastIndex(TargetedCharacters)` | See *Multi-ally buff target count* below. Restores the 4th/5th party members on moves authored as "1-3 allies". |
 | `AC_jRPG_CombatMovement` | `MoveToInitialLocation`: two `PrintString` statements inserted | See *The home-snap debug print* below. Diagnostic only — no game logic changes. |
 
-The spawn offsets (`PartyFiveKit.Settings.Formation`, spot index ->
-`(forward, right)` in the spot's own facing frame; values solved per anchor so
-the result is the requested two-row formation):
+The spawn offsets live in `PartyFiveKit.Settings.Formation` (two-row) and
+`CShapeFormation` (C-shape), indexed by spot as `(forward, right)` in the spot's
+own facing frame. Values are solved per anchor so the result is the requested
+layout.
+
+**Two-row** (`[2,0,3,1,4]`):
 
 | spot | party slot | char | (Fwd, Right) | lands at | screen-x |
 |---|---|---|---|---|---|
@@ -115,23 +150,36 @@ the result is the requested two-row formation):
 | 1 | 3 | 4 | `(-64, +1)` | (-276.4, +300.3) | +300 (back, right flank) |
 | 4 (aliased) | 4 | 5 | `(-100, -22)` | (-332.4, +8.9) | +9 (back, centre) |
 
-The front row straddles the vanilla line's centre (Y ~ 0) and sits 90 units
-closer to the enemies than vanilla; the back row spreads to +/-300 with member 5
-behind the front pair.
+**C-shape** (`[2,3,0,4,1]`):
+
+| spot | party slot | char | (Fwd, Right) | lands at | screen-x |
+|---|---|---|---|---|---|
+| 2 | 0 | 1 | `(+51.43, -95.30)` | (-145.0, -360.0) | -360 (left wing, forward) |
+| 3 (aliased) | 1 | 2 | `(-39.42, +91.91)` | (-265.0, -190.0) | -190 (left-mid) |
+| 0 | 2 | 3 | `(-139.47, -40.25)` | (-375.0, 0.0) | 0 (centre, deepest) |
+| 4 (aliased) | 3 | 4 | `(-74.84, +169.57)` | (-265.0, +190.0) | +190 (right-mid) |
+| 1 | 4 | 5 | `(+14.22, +122.31)` | (-145.0, +360.0) | +360 (right wing, forward) |
+
+Two-row: the front row straddles the vanilla line's centre (Y ~ 0) and sits 90
+units closer to the enemies than vanilla; the back row spreads to +/-300 with
+member 5 behind the front pair. C-shape: the wings sit ~75 units toward the
+enemies, the centre falls ~145 units behind the vanilla line, and placement runs
+left to right at Y = -360, -190, 0, +190, +360.
 
 What the offsets must respect:
 
 * **Spacing.** `GetCharacterRadiusForPlacement` returns
   `BoxExtent.Y + FMax(BoxExtent.Y * 0.1, 50)` — with a typical mesh Y extent
   that is roughly 100 units of character radius, so the game's own spacing
-  target is around 200 units between centres. The smallest gap here is **221**
+  target is around 200 units between centres. Two-row's smallest gap is **221**
   (character 2 to character 4), and the front pair is 250 apart, matching the
-  vanilla 257-282 spacing. This is the "not enough space for both characters"
-  concern: the front pair cannot be pulled closer than about 230 without
-  visual clipping.
-* **Characters 3 and 5 alias vanilla anchors.** Character 3 aliases slot 2
-  (character 1's left anchor) and character 5 aliases slot 0 (character 2's
-  centre anchor), so their offsets have to travel further.
+  vanilla 257-282 spacing. C-shape's smallest neighbour gap is **208**. This is
+  the "not enough space for both characters" concern: the front pair cannot be
+  pulled closer than about 230 without visual clipping.
+* **Two-row aliases.** Characters 3 and 5 alias vanilla anchors (3 → slot 2,
+  5 → slot 0), so their offsets have to travel further.
+* **C-shape aliases.** Characters 2 and 4 alias vanilla anchors (2 → slot 2,
+  4 → slot 0); the crescent is otherwise built from modest offsets.
 
 ## Overworld followers
 
@@ -211,12 +259,14 @@ ignores all player characters, and the battle dummy spawns hidden with
 collision disabled, so neither blocks the ray — both were investigated and
 ruled out.
 
-The five-member table therefore stays entirely inside `0..2`:
-`[1,0,2,2,1]`. Spot 3 (back-left) mirrors spot 2 (front-left), for which
+The five-member tables therefore stay entirely inside `0..2`. Two-row uses
+`[1,0,2,2,1]`: spot 3 (back-left) mirrors spot 2 (front-left), for which
 (−80, +75) is the vanilla leftmost clamp; spot 4 (back-centre) uses the middle
-entry (−80, +90). The only other consumer, `ComputeTargetGroups` (ally target
-sorting by repeated min-extraction), handles the resulting ties gracefully. The
-smoke test asserts every table value stays inside `0..2` so this cannot regress
+entry (−80, +90). C-shape uses `[1,0,2,2,0]`: the centre spot is 1, the wings
+are 2/0, and the two mids mirror their own side. The only other consumer,
+`ComputeTargetGroups` (ally target sorting by repeated min-extraction), handles
+the resulting ties gracefully. The smoke test asserts every table value stays
+inside `0..2` so this cannot regress
 silently.
 
 ## Multi-ally buff target count
@@ -330,15 +380,16 @@ changed).
 
 ## Verification status
 
-`party5-smoke` covers: cap, remap table, the computed front/back layout and
-minimum spacing, jump integrity, alias wiring (including the exact
+`party5-smoke` covers: cap, both remap tables, the computed two-row and C-shape
+layouts and minimum spacing, jump integrity, alias wiring (including the exact
 spot 3 → anchor 2 and spot 4 → anchor 0 pairs), the overworld follow-point
 override on the world character's component template, formation values in the
 offset expression, the two widened spawn caps, companion points, the
-team-menu gates, the player spot-order table, the no-miss multi-ally buff
+team-menu gates, both player spot-order tables, the no-miss multi-ally buff
 guards, the kit's own `Verify()`, byte stability, per-function diffing against
 vanilla, and — importantly — that every `EX_SwitchValue` `EndGotoOffset`/case
-`NextOffset` keeps its exact in-statement position.
+`NextOffset` keeps its exact in-statement position. It also asserts the C-shape
+has no back spots and that the row-damage patch no-ops for it.
 
 For the debug print it additionally asserts that both statements sit *before*
 the latent-action jump, that the jump still targets the untouched ubergraph, that
@@ -380,10 +431,14 @@ chosen variant's three files. `NoFormation` isolates the offset math;
 In-game checks still needed (cannot be run headless):
 
 - battle start with 5 members: front 1/2 and back 3/5/4 placement, no overlap;
-- camera framing of the wider two-row formation (paths/focus points are fixed per map);
+- C-shape placement (1/5 forward wings, 3 deepest centre) and that no row
+  damage is applied;
+- camera framing of both formations (paths/focus points are fixed per map);
 - battle HUD portraits (`WBP_HUD_DisplayCharacters`) and turn order
   (`WBP_HUD_TurnOrder`) at 5 members;
 - world exploration with 4 AI companions.
 
-If framing needs tuning, adjust `PartyFiveKit.Settings.Formation` and rebuild —
-no other code changes required.
+If framing needs tuning, adjust `PartyFiveKit.Settings.Formation` (two-row) or
+`CShapeFormation` (C-shape) and rebuild — no other code changes required. The
+GUI exposes both tables; `work/party_five.json` stores them alongside the
+selected `FormationShape`.

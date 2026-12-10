@@ -5,6 +5,20 @@ update. Each entry links to the detailed change document where one exists.
 Version tags in this repository begin at `v1.3.3`; the pre-tag history is noted
 at the bottom.
 
+## 1.4.8 — 2026-12-09 — party formations
+
+**Detail:** [updates-1.4.8.md](updates-1.4.8.md) ·
+[release notes](release-notes-1.4.8.md)
+
+- Party of Five now offers both the two-row and C-shape formations in the seed
+  generator's Quality of Life tab.
+- The C-shape fills 1→5 left to right, opens toward the enemies and has no
+  front/back rows, so back-row damage is disabled for it.
+- Generator profiles and build manifests record the selected formation.
+- The release builder honors the profile's formation while keeping the tuned
+  offsets.
+- Pack revision: `_v1.4.8_P`.
+
 ## 1.4.7 — 2026-12-01 — burn and loot fixes
 
 **Detail:** [updates-1.4.7.md](updates-1.4.7.md) ·

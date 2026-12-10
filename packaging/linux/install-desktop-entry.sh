@@ -4,13 +4,18 @@ set -euo pipefail
 app_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 binary="$app_dir/ExpeditionInfinity"
 # Published artifacts are named ExpeditionInfinity-<version>; accept either
-# the stable runtime copy or a versioned download.
+# the stable runtime copy or the newest versioned download. Version-aware sort
+# matters when more than one build sits in the folder (1.4.10 > 1.4.8).
 if [[ ! -x "$binary" ]]; then
+  candidates=()
   for candidate in "$app_dir"/ExpeditionInfinity-*; do
     if [[ -x "$candidate" && "$candidate" != *.exe ]]; then
-      binary="$candidate"
+      candidates+=("$candidate")
     fi
   done
+  if (( ${#candidates[@]} > 0 )); then
+    binary="$(printf '%s\n' "${candidates[@]}" | sort -V | tail -n 1)"
+  fi
 fi
 icon_src="$app_dir/expedition-infinity.png"
 data_home="${XDG_DATA_HOME:-$HOME/.local/share}"

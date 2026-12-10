@@ -9715,6 +9715,8 @@ static int CmdParty5(string[] args)
     // build cannot silently ship the no-spawn / no-formation variant later.
     var kit = PartyFiveKit.Settings.Load();
     kit.Enabled = true;
+    if (args.Contains("--cshape")) kit.Shape = PartyFiveKit.FormationKind.CShape;
+    else if (args.Contains("--tworow")) kit.Shape = PartyFiveKit.FormationKind.TwoRow;
     bool bisect = args.Contains("--no-formation") || args.Contains("--no-spawn") ||
                   args.Contains("--no-resetdebug");
     if (args.Contains("--no-formation")) kit.UseFormationOffsets = false;
@@ -9790,6 +9792,19 @@ static int CmdRowDamageSmoke(string[] args)
     var customBack = RowDamageKit.BackSpots(custom);
     Check(customBack.Contains(0) && !customBack.Contains(1),
         $"custom formation back spots = [{string.Join(",", customBack)}]");
+
+    // The C-shape is one curved line: no back row, so the patch must no-op.
+    var cshape = new PartyFiveKit.Settings
+    {
+        Enabled = true,
+        Shape = PartyFiveKit.FormationKind.CShape,
+    };
+    Check(RowDamageKit.BackSpots(cshape).Length == 0, "C-shape back spots = none");
+    var cskipDir = Path.Combine(dir, "cshape");
+    int cskip = RowDamageKit.Apply(cskipDir, cshape, settings, m => Console.WriteLine(m));
+    Check(cskip == 0
+            && FileCopy.FindUnder(cskipDir, "AC_jRPG_CharacterBattleStats.uasset") is null,
+        "C-shape skips the row damage patch entirely");
 
     int n = RowDamageKit.Apply(dir, party, settings, m => Console.WriteLine(m));
     Check(n >= 1, $"applied {n} edit(s)");
@@ -10459,6 +10474,110 @@ static int CmdParty5Smoke(string[] args)
     catch (Exception ex)
     {
         Check(false, "verification threw: " + ex.Message);
+    }
+
+    // ── C-shape formation: separate output, remap, layout and no row damage ──
+    try
+    {
+        var cDir = Path.Combine(EditorPaths.RepoRoot, "work", "mod_party5smoke_c");
+        if (Directory.Exists(cDir)) Directory.Delete(cDir, true);
+        Directory.CreateDirectory(cDir);
+
+        var cKit = new PartyFiveKit.Settings
+        {
+            Enabled = true,
+            Shape = PartyFiveKit.FormationKind.CShape,
+        };
+        var cRoundTrip = new PartyFiveKit.Settings();
+        cRoundTrip.FromJson(cKit.ToJson());
+        Check(cRoundTrip.IsCShape
+                && cRoundTrip.CShapeFormation.SequenceEqual(cKit.CShapeFormation),
+            "C-shape settings round-trip (shape + offsets)");
+        var legacyKit = new PartyFiveKit.Settings();
+        legacyKit.FromJson(JObject.Parse(
+            "{\"Enabled\":true,\"Formation\":[{\"fwd\":1,\"right\":2}]}"));
+        Check(!legacyKit.IsCShape && legacyKit.Formation.Length == 5
+                && legacyKit.Formation[0] == (1, 2),
+            "legacy settings default to two-row and back-fill to five spots");
+
+        int cn = PartyFiveKit.Apply(cDir, cKit, m => Console.WriteLine(m));
+        Check(cn >= 4, $"C-shape: applied {cn} edit(s)");
+
+        var cfl = FileCopy.FindUnder(cDir, "FL_jRPG_CustomFunctionLibrary.uasset")!;
+        var cMap = DataTableEditor.Mappings;
+        var cflAsset = cMap is not null
+            ? new UAsset(cfl, EngineVersion.VER_UE5_4, cMap)
+            : new UAsset(cfl, EngineVersion.VER_UE5_4);
+        var cRemap = cflAsset.Exports.OfType<FunctionExport>()
+            .First(f => f.ObjectName.ToString() == "RemapPartyIndexToBattleSpotIndex");
+        var cArrays = cRemap.ScriptBytecode!
+            .OfType<UAssetAPI.Kismet.Bytecode.Expressions.EX_SetArray>()
+            .Select(s => s.Elements.OfType<UAssetAPI.Kismet.Bytecode.Expressions.EX_IntConst>()
+                .Select(e => e.Value).ToArray())
+            .ToList();
+        Check(cArrays.Count == 2 && cArrays.All(a => a.SequenceEqual(new[] { 2, 3, 0, 4, 1 })),
+            "C-shape remap = [2,3,0,4,1] in both branches");
+
+        // Requested C geometry: members 1→5 left to right, the wings forward
+        // and the middle character deepest, no character closer than ~200.
+        var cAnchors = new (double X, double Y, double Yaw)[]
+        {
+            (-230.06, 7.97, -12.95),
+            (-223.11, 264.81, -32.74),
+            (-211.20, -274.30, 9.33),
+        };
+        var cWorld = new (double X, double Y)[cKit.PartySize];
+        var cRemapTable = PartyFiveKit.RemapTable(PartyFiveKit.FormationKind.CShape);
+        for (int member = 0; member < cKit.PartySize; member++)
+        {
+            int spot = cRemapTable[member];
+            int anchor = spot <= 2 ? spot : spot == 3 ? 2 : 0;
+            var (fwd, rightOffset) = cKit.CShapeFormation[spot];
+            double yaw = cAnchors[anchor].Yaw * Math.PI / 180.0;
+            cWorld[member] = (
+                cAnchors[anchor].X + fwd * Math.Cos(yaw) - rightOffset * Math.Sin(yaw),
+                cAnchors[anchor].Y + fwd * Math.Sin(yaw) + rightOffset * Math.Cos(yaw));
+        }
+        bool leftToRight = true;
+        for (int i = 1; i < cWorld.Length; i++)
+            leftToRight &= cWorld[i].Y > cWorld[i - 1].Y;
+        Check(leftToRight,
+            $"C-shape fills 1..5 left to right (y={string.Join("/", cWorld.Select(w => w.Y.ToString("0")))} )");
+        Check(cWorld[2].X < cWorld[1].X && cWorld[2].X < cWorld[3].X
+                && cWorld[0].X > cWorld[1].X && cWorld[4].X > cWorld[3].X,
+            $"C-shape centre is deepest and the wings are forward (x={string.Join("/", cWorld.Select(w => w.X.ToString("0")))} )");
+        double cMinGap = double.MaxValue;
+        for (int a = 0; a < cWorld.Length; a++)
+            for (int b = a + 1; b < cWorld.Length; b++)
+                cMinGap = Math.Min(cMinGap, Math.Sqrt(
+                    Math.Pow(cWorld[a].X - cWorld[b].X, 2) + Math.Pow(cWorld[a].Y - cWorld[b].Y, 2)));
+        Check(cMinGap >= 199.9, $"C-shape spawn positions >= ~200 units apart (min {cMinGap:0.0})");
+
+        var cCbb = FileCopy.FindUnder(cDir, "BP_jRPG_Character_Battle_Base.uasset")!;
+        var cCbbAsset = cMap is not null
+            ? new UAsset(cCbb, EngineVersion.VER_UE5_4, cMap)
+            : new UAsset(cCbb, EngineVersion.VER_UE5_4);
+        var cOrderFn = cCbbAsset.Exports.OfType<FunctionExport>()
+            .First(f => f.ObjectName.ToString() == "GetBattleSpotIndexLeftToRight_(WhenFacingCharacters)");
+        var cOrderArrays = cOrderFn.ScriptBytecode!
+            .OfType<UAssetAPI.Kismet.Bytecode.Expressions.EX_SetArray>()
+            .Select(sa => sa.Elements.OfType<UAssetAPI.Kismet.Bytecode.Expressions.EX_IntConst>()
+                .Select(e => e.Value).ToArray()).ToList();
+        var cPlayerTable = cOrderArrays.FirstOrDefault(a => a.SequenceEqual(new[] { 1, 0, 2, 2, 0 }));
+        Check(cPlayerTable is not null && cPlayerTable.All(v => v >= 0 && v <= 2),
+            "C-shape player spot-order table = [1,0,2,2,0] inside the 0..2 clamp range");
+
+        var cRow = new RowDamageKit.Settings();
+        Check(RowDamageKit.BackSpots(cKit).Length == 0, "C-shape has no back-row spots");
+        Check(RowDamageKit.Apply(cDir, cKit, cRow, _ => { }) == 0,
+            "C-shape skips the row damage patch");
+
+        PartyFiveKit.Verify(cDir, cKit);
+        Check(true, "C-shape Verify() passes");
+    }
+    catch (Exception ex)
+    {
+        Check(false, "C-shape verification threw: " + ex.Message);
     }
 
     Console.WriteLine(fails == 0
@@ -11932,12 +12051,15 @@ static int CmdDumpImports(string[] args)
           save-stage-rebuild <sav> [--write] [--list-sources] [--max-tier N] [--no-backup]
                                  reconstruct pictos/weapons from the staged randomized
                                  pack up to Monoco's Station (dry-run unless --write)
-          party5 [--out DIR] [--pack NAME_P] [--install]
-                                 build the 5-member party mod (two-row
-                                 formation: 1/2 front, 3/5/4 back) into
-                                 work/mod_party5, verify it, and optionally pack it to
-                                 Export/ (--install also copies it into the game's ~mods).
-                                 Uses work/party_five.json's saved formation (party size fixed at 5).
+          party5 [--out DIR] [--pack NAME_P] [--install] [--cshape|--tworow]
+                                 build the 5-member party mod into work/mod_party5,
+                                 verify it, and optionally pack it to Export/ (--install
+                                 also copies it into the game's ~mods).
+                                 Uses work/party_five.json's saved formation (party size
+                                 fixed at 5). --cshape selects the C-shape crescent
+                                 (1→5 left to right, no row damage); --tworow selects
+                                 the two-row layout (1/2 front, 3/5/4 back). The flags
+                                 are saved with the settings.
                                  --no-formation omits the offset math (keeps the slot-3/4
                                  aliases); --no-spawn omits the BattleManager/Character_Battle_Base
                                  patch entirely — both are crash-bisect variants.

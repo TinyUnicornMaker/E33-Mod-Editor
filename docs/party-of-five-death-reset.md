@@ -56,12 +56,12 @@ start**, from its spawned position.
 ## Verified placement paths (all consistent, all patched)
 
 All player placement uses `AC_jRPG_BattleManager.GetProperBattleSpawnPointTransform`,
-whose character branch the kit patches with the `Formation` offsets. Callers of
-`Spawn Player Character`:
+whose character branch the kit patches with the selected formation's offsets.
+Callers of `Spawn Player Character`:
 
 | Caller | Spot index source |
 |---|---|
-| `SpawnPlayerCharactersFromParty` | `RemapPartyIndexToBattleSpotIndex(i, BattleParty.Length)` → `[2,0,3,1,4]` |
+| `SpawnPlayerCharactersFromParty` | `RemapPartyIndexToBattleSpotIndex(i, BattleParty.Length)` → `[2,0,3,1,4]` (two-row) / `[2,3,0,4,1]` (C-shape) |
 | `SpawnExtraPlayerCharacter` | same remap |
 | `ExecuteUbergraph` stmt #844 | same remap |
 | `SpawnCharacterFromStoredState` (reintegrate/reserve) | `StoredState.PartyIndex`, which `KickCharacterFromBattle_Internal` stores from `Character.BattleSpotIndex` |

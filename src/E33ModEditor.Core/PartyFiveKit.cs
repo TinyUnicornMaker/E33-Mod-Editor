@@ -7,11 +7,16 @@ using UAssetAPI.UnrealTypes;
 namespace E33ModEditor.Core;
 
 /// <summary>
-/// "Party of Five" kit: the only supported party size is five. Members 1+2
-/// are in the front row (left to right), members 3, 5, 4 in the back row
-/// (left to right). The left-to-right ordering is expressed as
-/// <c>[2,0,3,1,4]</c> party-slot → battle-spot remap: 1 and 2 take the two
-/// front anchors, 3 and 4 the back flanks and 5 the back centre.
+/// "Party of Five" kit: the only supported party size is five. Two formations
+/// are available:
+///
+///   Two-row (default)  members 1+2 front (left to right), 3/5/4 back
+///                      (left to right). Party-slot → battle-spot remap
+///                      <c>[2,0,3,1,4]</c>.
+///   C-shape            members fill a crescent that opens toward the enemies,
+///                      1→5 left to right. Remap <c>[2,3,0,4,1]</c>: 1/2 use the
+///                      left anchor pair, 3/4 the centre pair, 5 the right
+///                      anchor. No row damage modifiers.
 ///
 /// Everything is built from vanilla assets only (no third-party mod assets):
 ///
@@ -38,8 +43,16 @@ public static class PartyFiveKit
 {
     public const int DefaultPartySize = 5;
 
-    /// <summary>Default per-spot formation offsets, shared by the settings
-    /// defaults and the JSON migration that back-fills older four-party files.</summary>
+    public enum FormationKind
+    {
+        /// <summary>1/2 front, 3/5/4 back (left to right).</summary>
+        TwoRow,
+        /// <summary>Crescent opening toward the enemies, filled 1→5 left to right.</summary>
+        CShape,
+    }
+
+    /// <summary>Default per-spot two-row offsets, shared by the settings
+    /// defaults and the JSON migration that back-fills older files.</summary>
     private static readonly (double Fwd, double Right)[] DefaultFormation =
     {
         (60, 134),    // spot 0 → party 2 (character 2): front line, right of centre
@@ -49,6 +62,26 @@ public static class PartyFiveKit
         (-100, -22),  // spot 4 → party 5 (character 5): back row, centre
     };
 
+    /// <summary>Default C-shape offsets, indexed by battle spot. With the
+    /// C-shape remap <c>[2,3,0,4,1]</c> these solve to a symmetric crescent
+    /// (world Y −360…+360) whose wings sit ~75 units toward the enemies and
+    /// whose centre falls ~145 units behind the vanilla line:
+    ///
+    ///         enemies
+    ///      1           5      wings, forward
+    ///         2     4
+    ///            3            centre, furthest back
+    ///
+    /// (top-down; the opening faces the enemies). Neighbour gap is ~208.</summary>
+    private static readonly (double Fwd, double Right)[] DefaultCFormation =
+    {
+        (-139.47, -40.25), // spot 0 → party 3: centre, deepest
+        (14.22, 122.31),   // spot 1 → party 5: right wing, most forward
+        (51.43, -95.30),   // spot 2 → party 1: left wing, most forward
+        (-39.42, 91.91),   // spot 3 → party 2: left-mid
+        (-74.84, 169.57),  // spot 4 → party 4: right-mid
+    };
+
     public sealed class Settings
     {
         /// <summary>
@@ -56,6 +89,10 @@ public static class PartyFiveKit
         /// pack ships the vanilla 3-member party.
         /// </summary>
         public bool Enabled { get; set; }
+
+        /// <summary>Selected formation. Changing it swaps both the remap and
+        /// the offset table; the C shape also turns off row damage.</summary>
+        public FormationKind Shape { get; set; } = FormationKind.TwoRow;
 
         /// <summary>Fixed at five; Party of Four is retired.</summary>
         public int PartySize => DefaultPartySize;
@@ -98,6 +135,16 @@ public static class PartyFiveKit
         /// game's own spacing target (`GetCharacterRadiusForPlacement`).</summary>
         public (double Fwd, double Right)[] Formation { get; set; } = DefaultFormation.ToArray();
 
+        /// <summary>C-shape per-spot offsets (same local-frame convention as
+        /// <see cref="Formation"/>). Only used when <see cref="Shape"/> is
+        /// <see cref="FormationKind.CShape"/>.</summary>
+        public (double Fwd, double Right)[] CShapeFormation { get; set; } = DefaultCFormation.ToArray();
+
+        public bool IsCShape => Shape == FormationKind.CShape;
+
+        /// <summary>The offset table for the selected formation.</summary>
+        public (double Fwd, double Right)[] ActiveFormation => IsCShape ? CShapeFormation : Formation;
+
         public static string SettingsPath =>
             Path.Combine(EditorPaths.RepoRoot, "work", "party_five.json");
 
@@ -124,42 +171,60 @@ public static class PartyFiveKit
         public void Save() =>
             File.WriteAllText(SettingsPath, ToJson().ToString(Newtonsoft.Json.Formatting.Indented));
 
-        public Newtonsoft.Json.Linq.JObject ToJson()
+        private static Newtonsoft.Json.Linq.JArray ToArray(
+            IEnumerable<(double Fwd, double Right)> formation)
         {
-            var formation = new Newtonsoft.Json.Linq.JArray();
-            foreach (var (fwd, right) in Formation)
-                formation.Add(new Newtonsoft.Json.Linq.JObject { ["fwd"] = fwd, ["right"] = right });
-            return new Newtonsoft.Json.Linq.JObject
-            {
-                ["Enabled"] = Enabled,
-                ["UseFormationOffsets"] = UseFormationOffsets,
-                ["UseSpawnPatch"] = UseSpawnPatch,
-                ["UseResetDebugPrint"] = UseResetDebugPrint,
-                ["Formation"] = formation,
-            };
+            var arr = new Newtonsoft.Json.Linq.JArray();
+            foreach (var (fwd, right) in formation)
+                arr.Add(new Newtonsoft.Json.Linq.JObject { ["fwd"] = fwd, ["right"] = right });
+            return arr;
         }
+
+        /// <summary>Parses one offset array and back-fills missing spots from
+        /// the matching default so legacy/partial files grow cleanly to five.</summary>
+        private static (double Fwd, double Right)[] FromArray(
+            Newtonsoft.Json.Linq.JToken? token, (double Fwd, double Right)[] defaults)
+        {
+            var parsed = new List<(double Fwd, double Right)>();
+            if (token is Newtonsoft.Json.Linq.JArray arr)
+                foreach (var entry in arr)
+                {
+                    if (entry is not Newtonsoft.Json.Linq.JObject e) continue;
+                    parsed.Add((e.Value<double?>("fwd") ?? 0, e.Value<double?>("right") ?? 0));
+                }
+            for (int i = parsed.Count; i < defaults.Length; i++)
+                parsed.Add(defaults[i]);
+            return parsed.Take(defaults.Length).ToArray();
+        }
+
+        public Newtonsoft.Json.Linq.JObject ToJson() => new()
+        {
+            ["Enabled"] = Enabled,
+            ["FormationShape"] = Shape.ToString(),
+            ["UseFormationOffsets"] = UseFormationOffsets,
+            ["UseSpawnPatch"] = UseSpawnPatch,
+            ["UseResetDebugPrint"] = UseResetDebugPrint,
+            ["Formation"] = ToArray(Formation),
+            ["CShapeFormation"] = ToArray(CShapeFormation),
+        };
 
         public void FromJson(Newtonsoft.Json.Linq.JObject o)
         {
             if (o.Count == 0) return;
             Enabled = o.Value<bool?>("Enabled") ?? false;
+            Shape = Enum.TryParse<FormationKind>(o.Value<string>("FormationShape"), true, out var shape)
+                ? shape
+                : FormationKind.TwoRow;
             UseFormationOffsets = o.Value<bool?>("UseFormationOffsets") ?? true;
             UseSpawnPatch = o.Value<bool?>("UseSpawnPatch") ?? true;
             UseResetDebugPrint = o.Value<bool?>("UseResetDebugPrint") ?? true;
-            if (o["Formation"] is Newtonsoft.Json.Linq.JArray arr && arr.Count > 0)
-            {
-                var parsed = new List<(double Fwd, double Right)>();
-                foreach (var token in arr)
-                {
-                    if (token is not Newtonsoft.Json.Linq.JObject e) continue;
-                    parsed.Add((e.Value<double?>("fwd") ?? 0, e.Value<double?>("right") ?? 0));
-                }
-                // Back-fill missing spots from the defaults so a settings file
-                // written by the legacy four-member kit grows cleanly to five.
-                for (int i = parsed.Count; i < DefaultFormation.Length; i++)
-                    parsed.Add(DefaultFormation[i]);
-                Formation = parsed.Take(DefaultFormation.Length).ToArray();
-            }
+            // "Formation" is the historical two-row table; keep reading it as
+            // such so existing installs keep their tuned layout. Leave an
+            // absent table alone (e.g. an old project JSON with only Enabled).
+            if (o["Formation"] is Newtonsoft.Json.Linq.JArray)
+                Formation = FromArray(o["Formation"], DefaultFormation);
+            if (o["CShapeFormation"] is Newtonsoft.Json.Linq.JArray)
+                CShapeFormation = FromArray(o["CShapeFormation"], DefaultCFormation);
         }
     }
 
@@ -233,12 +298,14 @@ public static class PartyFiveKit
         if (!s.Enabled) return 0;
         // Party size is fixed at five; the old 3/4-member paths are retired.
         // Back-fill anything a legacy settings file did not carry.
-        if (s.Formation.Length < s.PartySize)
+        if (s.ActiveFormation.Length < s.PartySize)
         {
-            var grown = s.Formation.ToList();
+            var defaults = s.IsCShape ? DefaultCFormation : DefaultFormation;
+            var grown = s.ActiveFormation.ToList();
             while (grown.Count < s.PartySize)
-                grown.Add(DefaultFormation[Math.Min(grown.Count, DefaultFormation.Length - 1)]);
-            s.Formation = grown.ToArray();
+                grown.Add(defaults[Math.Min(grown.Count, defaults.Length - 1)]);
+            if (s.IsCShape) s.CShapeFormation = grown.ToArray();
+            else s.Formation = grown.ToArray();
         }
         int n = 0;
         n += PatchPartyCap(modDir, s, log);
@@ -327,18 +394,33 @@ public static class PartyFiveKit
 
     // ────────────────────────── patch 2: spot remap ──────────────────────────
 
-    /// <summary>Party slot → battle spot index. Members 1/2 take the front
-    /// anchors (spots 2/0), members 3/4 the back flanks (spots 3/1) and member 5
-    /// the back centre (spot 4). Spots 3/4 are aliased by the BattleManager to
+    /// <summary>Party slot → battle spot index.
+    ///
+    /// Two-row: members 1/2 take the front anchors (spots 2/0), members 3/4
+    /// the back flanks (spots 3/1) and member 5 the back centre (spot 4).
+    ///
+    /// C-shape: members fill the crescent left to right — 1/2 use the
+    /// left-anchor pair (spots 2/3), 3/4 the centre pair (spots 0/4) and 5 the
+    /// right anchor (spot 1). Spots 3/4 are aliased by the BattleManager to
     /// vanilla anchors because maps only ship slot actors 0/1/2.</summary>
-    public static int[] RemapTable() => new[] { 2, 0, 3, 1, 4 };
+    public static int[] RemapTable(FormationKind shape = FormationKind.TwoRow) =>
+        shape == FormationKind.CShape
+            ? new[] { 2, 3, 0, 4, 1 }
+            : new[] { 2, 0, 3, 1, 4 };
 
     /// <summary>Player left-to-right order values, indexed by battle spot. The
     /// values must stay inside <c>0..2</c>: <c>ClampAngleForLookLeftRight</c>
     /// only has switch cases for 0/1/2, and anything else locks free-aim yaw to
-    /// zero. Spot 3 mirrors the left-hand spot (2); spot 4 is the back-centre
-    /// and uses the middle clamp (1).</summary>
-    internal static int[] SpotOrderTable() => new[] { 1, 0, 2, 2, 1 };
+    /// zero.
+    ///
+    /// Two-row: spot 3 mirrors the left-hand spot (2); spot 4 is the
+    /// back-centre and uses the middle clamp (1).
+    /// C-shape: spot 0 is the centre (1), spot 1 the right wing (0), spot 2 the
+    /// left wing (2), spot 3 the left-mid (2) and spot 4 the right-mid (0).</summary>
+    internal static int[] SpotOrderTable(FormationKind shape = FormationKind.TwoRow) =>
+        shape == FormationKind.CShape
+            ? new[] { 1, 0, 2, 2, 0 }
+            : new[] { 1, 0, 2, 2, 1 };
 
     /// <summary>Vanilla maps party slot → spot index via [2,0,1]. Replace the
     /// table with the configured party-size mapping (append spots 3/4).</summary>
@@ -349,7 +431,7 @@ public static class PartyFiveKit
         var fn = Fn(asset, "RemapPartyIndexToBattleSpotIndex");
         var stmts = fn.ScriptBytecode!.ToList();
         var oldStarts = StatementStarts(asset, stmts);
-        var table = RemapTable();
+        var table = RemapTable(s.Shape);
 
         int patched = 0;
         foreach (var st in stmts)
@@ -473,10 +555,10 @@ public static class PartyFiveKit
             var offset = Call(addVector,
                 Call(mulVF,
                     Call(fwdVector, rotA),
-                    SelectBySpot(eqImport, selectFloat, spotIndexRead, s.Formation.Select(f => f.Fwd).ToArray())),
+                    SelectBySpot(eqImport, selectFloat, spotIndexRead, s.ActiveFormation.Select(f => f.Fwd).ToArray())),
                 Call(mulVF,
                     Call(rightVector, rotB),
-                    SelectBySpot(eqImport, selectFloat, spotIndexRead, s.Formation.Select(f => f.Right).ToArray())));
+                    SelectBySpot(eqImport, selectFloat, spotIndexRead, s.ActiveFormation.Select(f => f.Right).ToArray())));
             make.Parameters[0] = Call(addVector, spawnLoc, offset);
             n += 2;
         }
@@ -529,7 +611,7 @@ public static class PartyFiveKit
         var stmts = fn.ScriptBytecode!.ToList();
         var oldStarts = StatementStarts(asset, stmts);
         int n = 0;
-        var table = SpotOrderTable();
+        var table = SpotOrderTable(s.Shape);
         foreach (var st in stmts)
         {
             if (st is not EX_SetArray set) continue;
@@ -568,10 +650,10 @@ public static class PartyFiveKit
         // (see SpotOrderTable for why the appended values must stay inside the
         // vanilla 0..2 range)
         var orderFn = Fn(asset, "GetBattleSpotIndexLeftToRight_(WhenFacingCharacters)");
-        n += WidenSpotOrderTable(asset, orderFn);
+        n += WidenSpotOrderTable(asset, orderFn, s.Shape);
 
         Write(asset, path);
-        log?.Invoke($"[party5] player spot-order table = [{string.Join(",", SpotOrderTable())}]");
+        log?.Invoke($"[party5] player spot-order table = [{string.Join(",", SpotOrderTable(s.Shape))}]");
         return n;
     }
 
@@ -584,15 +666,16 @@ public static class PartyFiveKit
     /// (min/max = ‑58/105, ‑80/90, ‑80/75). An order value of 3 falls into both
     /// switch defaults, which are unassigned locals (0.0), so
     /// <c>ClampAngle(LookX, 0, 0) = 0</c> — the character can only aim up and
-    /// down. Spot 3 mirrors spot 2 (both are the screen-left side); spot 4 is
-    /// the back-centre and therefore uses the middle clamp (1). The only other
-    /// consumer, <c>ComputeTargetGroups</c>, sorts by repeated min-extraction,
-    /// which handles the resulting ties gracefully.</summary>
-    private static int WidenSpotOrderTable(UAsset asset, FunctionExport fn)
+    /// down. Two-row: spot 3 mirrors spot 2 (both screen-left); spot 4 is the
+    /// back-centre and uses the middle clamp (1). C-shape: the centre spot uses
+    /// 1, the wings 2/0 and the two mid spots mirror their own side. The only
+    /// other consumer, <c>ComputeTargetGroups</c>, sorts by repeated
+    /// min-extraction, which handles the resulting ties gracefully.</summary>
+    private static int WidenSpotOrderTable(UAsset asset, FunctionExport fn, FormationKind shape)
     {
         var stmts = fn.ScriptBytecode!.ToList();
         var oldStarts = StatementStarts(asset, stmts);
-        var table = SpotOrderTable();
+        var table = SpotOrderTable(shape);
         int n = 0;
         foreach (var st in stmts)
         {
@@ -1416,15 +1499,15 @@ public static class PartyFiveKit
             if (st is EX_SetArray sa)
                 arrays.Add(sa.Elements.OfType<EX_IntConst>().Select(e => e.Value).ToArray());
         }
-        var expectedRemap = RemapTable();
+        var expectedRemap = RemapTable(s.Shape);
         if (arrays.Count < 2 || arrays.Any(a => !a.SequenceEqual(expectedRemap)))
             throw new InvalidDataException(
                 $"remap table is not [{string.Join(",", expectedRemap)}]");
         VerifyJumps(flAsset, remap);
 
-        if (s.UseFormationOffsets && s.Formation.Length < s.PartySize)
+        if (s.UseFormationOffsets && s.ActiveFormation.Length < s.PartySize)
             throw new InvalidDataException(
-                $"formation has {s.Formation.Length} spot(s), want {s.PartySize}");
+                $"formation has {s.ActiveFormation.Length} spot(s), want {s.PartySize}");
 
         // spawn positions
         var bm = FileCopy.FindUnder(modDir, "AC_jRPG_BattleManager.uasset");
@@ -1497,7 +1580,7 @@ public static class PartyFiveKit
                 {
                     if (e is EX_DoubleConst d) doubles.Add(d.Value);
                 });
-                foreach (var (fwd, right) in s.Formation.Take(s.PartySize))
+                foreach (var (fwd, right) in s.ActiveFormation.Take(s.PartySize))
                 {
                     if (!doubles.Any(d => Math.Abs(d - fwd) < 1e-6))
                         throw new InvalidDataException($"formation Fwd value {fwd} missing from spawn offsets");
@@ -1570,7 +1653,7 @@ public static class PartyFiveKit
             // anything else locks that character's free-aim yaw (see
             // SpotOrderTable). The enemy table [1,2,0,3] legitimately contains
             // a 3 and is untouched.
-            var expectedOrder = SpotOrderTable();
+            var expectedOrder = SpotOrderTable(s.Shape);
             var playerTable = orderArrays.FirstOrDefault(a => a.Length == expectedOrder.Length
                 && a.Length >= 3 && a[0] == 1 && a[1] == 0 && a[2] == 2);
             if (playerTable is null || !playerTable.SequenceEqual(expectedOrder))

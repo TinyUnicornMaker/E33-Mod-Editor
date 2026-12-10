@@ -17,6 +17,10 @@ namespace E33ModEditor.Core;
 /// spots are only anchors on one line; the two-row layout is created entirely
 /// by the offsets.
 ///
+/// The C-shape formation has no rows, so this kit is skipped entirely for it
+/// (<see cref="PartyFiveKit.Settings.IsCShape"/>): C-shape members deal and
+/// take vanilla damage.
+///
 /// The patch is one <c>FDamageModifier</c> added to the damage builder in
 /// <c>AC_jRPG_CharacterBattleStats.ReceiveDamageFromObject</c>, immediately
 /// after <c>ProcessReceivedRawDamages</c> and before the final
@@ -83,6 +87,9 @@ public static class RowDamageKit
     /// the enemies. Current default formation: { 1, 3, 4 }.</summary>
     public static int[] BackSpots(PartyFiveKit.Settings partyFive)
     {
+        // The crescent is a single curved line: there is no front/back split.
+        if (partyFive.IsCShape) return Array.Empty<int>();
+
         if (partyFive.Formation is { Length: >= PartyFiveKit.DefaultPartySize })
             return Enumerable.Range(0, PartyFiveKit.DefaultPartySize)
                 .Where(i => partyFive.Formation[i].Fwd < 0)
@@ -96,6 +103,11 @@ public static class RowDamageKit
         Settings settings, Action<string>? log = null)
     {
         if (!settings.Enabled || !partyFive.Enabled) return 0;
+        if (partyFive.IsCShape)
+        {
+            log?.Invoke("[rowdamage] skipped: C-shape formation has no front/back rows");
+            return 0;
+        }
         if (!partyFive.UseFormationOffsets)
         {
             log?.Invoke("[rowdamage] skipped: Party of Five formation offsets are off");

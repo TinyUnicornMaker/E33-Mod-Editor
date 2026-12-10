@@ -9,8 +9,13 @@ offsets. This module adds a damage rule on top of that geometry:
 | Front | ×1.0 | ×1.0 |
 | Back | ×0.8 | ×0.8 |
 
-Enemies are always ×1.0. The rule is only applied when Party of Five is on and
-`UseFormationOffsets` is true.
+Enemies are always ×1.0. The rule is only applied when Party of Five is on,
+the selected formation is **Two-row**, and `UseFormationOffsets` is true.
+
+> The Party of Five **C-shape** formation is a single curved line with no
+> front/back split. It deliberately has no row damage modifiers: `RowDamageKit`
+> no-ops for it (`Settings.IsCShape`), so C-shape members deal and take vanilla
+> damage. `BackSpots` returns an empty set in that mode.
 
 ## Rows come from the offsets, not the spot numbers
 
@@ -76,6 +81,7 @@ The smoke test checks:
 
 - the default formation yields back spots `[1,3,4]`;
 - a custom formation flips the set to follow the offsets;
+- the C-shape formation has no back spots and the patch is skipped entirely;
 - the staged asset contains the row modifier, `SelectInt`/`Conv_IntToDouble`
   calls, and the two spot/team reads;
 - every context offset and jump target is valid;

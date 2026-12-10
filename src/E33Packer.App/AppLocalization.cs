@@ -77,6 +77,14 @@ internal static class AppLocalization
                 ["Balance"] = "Équilibre",
                 ["Quality of Life"] = "Qualité de vie",
                 ["Language"] = "Langue",
+                ["Party formation"] = "Formation de l'équipe",
+                ["Party of Five always fields all five members. Choose the two-row layout or the C-shape crescent."] =
+                    "Party of Five aligne toujours les cinq membres. Choisissez la disposition sur deux rangs ou le croissant en forme de C.",
+                ["Formation"] = "Formation",
+                ["Two-row (1/2 front, 3/5/4 back)"] = "Deux rangs (1/2 devant, 3/5/4 derrière)",
+                ["C-shape (1-5 left to right, no row damage)"] = "Forme de C (1-5 de gauche à droite, sans dégâts de rang)",
+                ["The C-shape opens toward the enemies. It has no front/back rows, so back-row damage is disabled."] =
+                    "La forme de C s'ouvre vers les ennemis. Elle n'a pas de rangs avant/arrière, donc les dégâts de rang arrière sont désactivés.",
                 ["Loot sources"] = "Sources de butin",
                 ["Install folder (created if missing)"] = "Dossier d'installation (créé si nécessaire)",
                 ["Expedition 33 game folder"] = "Dossier du jeu Expedition 33",
@@ -625,6 +633,14 @@ internal static class AppLocalization
                 ["Balance"] = "Balans",
                 ["Quality of Life"] = "Komfort gry",
                 ["Language"] = "Język",
+                ["Party formation"] = "Formacja drużyny",
+                ["Party of Five always fields all five members. Choose the two-row layout or the C-shape crescent."] =
+                    "Party of Five zawsze wystawia wszystkie pięć postaci. Wybierz układ dwurzędowy lub półksiężyc w kształcie litery C.",
+                ["Formation"] = "Formacja",
+                ["Two-row (1/2 front, 3/5/4 back)"] = "Dwa rzędy (1/2 z przodu, 3/5/4 z tyłu)",
+                ["C-shape (1-5 left to right, no row damage)"] = "Kształt C (1-5 od lewej do prawej, bez obrażeń rzędowych)",
+                ["The C-shape opens toward the enemies. It has no front/back rows, so back-row damage is disabled."] =
+                    "Kształt C otwiera się w stronę wrogów. Nie ma przednich/tylnych rzędów, więc obrażenia z tylnego rzędu są wyłączone.",
                 ["Loot sources"] = "Źródła łupu",
                 ["Build a seed pack for Expedition Infinity."] = "Zbuduj pakiet ziarna dla Expedition Infinity.",
                 ["Core movesets, pictos and weapons are always included. The seed controls loot, stats and encounters."] =
@@ -1144,6 +1160,14 @@ internal static class AppLocalization
                 ["Balance"] = "Баланс",
                 ["Quality of Life"] = "Удобство",
                 ["Language"] = "Язык",
+                ["Party formation"] = "Построение отряда",
+                ["Party of Five always fields all five members. Choose the two-row layout or the C-shape crescent."] =
+                    "Party of Five всегда выставляет всех пятерых. Выберите построение в два ряда или полумесяц в форме C.",
+                ["Formation"] = "Построение",
+                ["Two-row (1/2 front, 3/5/4 back)"] = "Два ряда (1/2 впереди, 3/5/4 сзади)",
+                ["C-shape (1-5 left to right, no row damage)"] = "Форма C (1-5 слева направо, без урона по рядам)",
+                ["The C-shape opens toward the enemies. It has no front/back rows, so back-row damage is disabled."] =
+                    "Форма C открыта в сторону врагов. В ней нет переднего/заднего ряда, поэтому урон заднего ряда отключён.",
                 ["Loot sources"] = "Источники добычи",
                 ["Build a seed pack for Expedition Infinity."] = "Создайте пакет зерна для Expedition Infinity.",
                 ["Core movesets, pictos and weapons are always included. The seed controls loot, stats and encounters."] =
@@ -1658,6 +1682,14 @@ internal static class AppLocalization
             },
             ["es"] = new(StringComparer.Ordinal)
             {
+                ["Party formation"] = "Formación del equipo",
+                ["Party of Five always fields all five members. Choose the two-row layout or the C-shape crescent."] =
+                    "Party of Five siempre despliega a los cinco miembros. Elige la formación de dos filas o la media luna en forma de C.",
+                ["Formation"] = "Formación",
+                ["Two-row (1/2 front, 3/5/4 back)"] = "Dos filas (1/2 delante, 3/5/4 detrás)",
+                ["C-shape (1-5 left to right, no row damage)"] = "Forma de C (1-5 de izquierda a derecha, sin daño por fila)",
+                ["The C-shape opens toward the enemies. It has no front/back rows, so back-row damage is disabled."] =
+                    "La forma de C se abre hacia los enemigos. No tiene filas delantera/trasera, así que el daño de la fila trasera está desactivado.",
                 ["0.5 halves regular Lumina drops; 2 doubles them. Dialogue rewards are not changed."] = "0.5 reduce a la mitad el botín de lumina normal; 2 lo duplica. Las recompensas de diálogo no cambian.",
                 ["0.5 halves regular lumina drops. Dialogue rewards are not changed."] = "0.5 reduce a la mitad la caída de lumina normal. Las recompensas de diálogo no cambian.",
                 ["A found picto is mastered immediately. It does not grant pictos you have not found."] = "Un picto encontrado se domina de inmediato. No otorga pictos que no hayas encontrado.",
@@ -2085,6 +2117,14 @@ internal static class AppLocalization
             },
             ["zh-Hans"] = new(StringComparer.Ordinal)
             {
+                ["Party formation"] = "队伍阵型",
+                ["Party of Five always fields all five members. Choose the two-row layout or the C-shape crescent."] =
+                    "Party of Five 始终上场全部五名成员。可选择两排阵型或 C 形新月阵型。",
+                ["Formation"] = "阵型",
+                ["Two-row (1/2 front, 3/5/4 back)"] = "两排（1/2 在前，3/5/4 在后）",
+                ["C-shape (1-5 left to right, no row damage)"] = "C 形（1-5 从左到右，无排位伤害）",
+                ["The C-shape opens toward the enemies. It has no front/back rows, so back-row damage is disabled."] =
+                    "C 形朝向敌人展开，没有前后排之分，因此后排伤害已禁用。",
                 ["0.5 halves regular Lumina drops; 2 doubles them. Dialogue rewards are not changed."] = "0.5 使普通来源的灵光掉落减半；2 使其翻倍。对话奖励不变。",
                 ["0.5 halves regular lumina drops. Dialogue rewards are not changed."] = "0.5 使普通来源的灵光掉落减半。对话奖励不变。",
                 ["A found picto is mastered immediately. It does not grant pictos you have not found."] = "获得的符纹会立即精通。未获得的符纹不会因此解锁。",

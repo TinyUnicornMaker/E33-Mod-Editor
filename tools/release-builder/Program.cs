@@ -6,10 +6,12 @@ using E33Packer.App;
 var repo = Path.GetFullPath(args.Length > 0 ? args[0] : ".");
 var paks = Environment.GetEnvironmentVariable("E33_PAKS")
     ?? Path.Combine(repo, "work", "paks-placeholder");
-var output = Path.GetFullPath(args.Length > 1 ? args[1] : Path.Combine(repo, "dist", "Expedition Infinity 1.4.6"));
+var output = Path.GetFullPath(args.Length > 1 ? args[1] : Path.Combine(repo, "dist", "Expedition Infinity 1.4.8"));
 var language = args.Length > 2 ? args[2] : "en";
 var onlyMode = args.Length > 3 ? args[3] : "";
 var forcedSeed = args.Length > 4 && int.TryParse(args[4], out var fs) ? fs : (int?)null;
+// Optional sixth argument: "tworow" (default) or "cshape".
+var formation = args.Length > 5 ? args[5] : "tworow";
 var seedRoot = output;
 var langRoot = Path.Combine(output, "Languages");
 Directory.CreateDirectory(seedRoot);
@@ -33,8 +35,8 @@ var modes = new (string Name, string Label, string Preset)[]
     ("normal", "Normal", GeneratorPresets.Expedition),
     ("hard", "Hard", GeneratorPresets.Brutal),
 };
-// Keep the curated 1.3.x seed numbers for 1.4.x; the pack revision changes,
-// the loot/stat rolls do not.
+// Keep the curated seed numbers; the pack revision changes, the loot/stat
+// rolls do not.
 var curatedSeeds = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
 {
     ["easy"] = 61281975,
@@ -49,6 +51,7 @@ lines.Add($"Pack revision: {GeneratorInfo.PackRevision}");
 lines.Add("Proc cards: LimitBattleProcCards=on, PictoPopupCap=0 (all seeds)");
 lines.Add("Close camera: off (all seeds)");
 lines.Add("Damage caps: editable; Free Aim repeat penalty on; target glow off");
+lines.Add($"Party formation: {(string.Equals(formation, "cshape", StringComparison.OrdinalIgnoreCase) ? "C-shape" : "Two-row")}");
 lines.Add("Language packs: shared under Languages/<culture>/, installed alongside any seed");
 lines.Add("");
 
@@ -57,10 +60,15 @@ foreach (var (name, label, preset) in modes)
     var seed = forcedSeed
         ?? (curatedSeeds.TryGetValue(name, out var curated) ? curated : NewSeed(used));
     var profile = GeneratorPresets.Create(preset, seed);
+    profile.PartyFormation = string.Equals(formation, "cshape", StringComparison.OrdinalIgnoreCase)
+        ? "CShape" : "TwoRow";
     profile.QoL.PictoPopupCap = 0;
     profile.QoL.LimitBattleProcCards = true;
     if (!string.IsNullOrEmpty(onlyMode) && !string.Equals(onlyMode, name, StringComparison.OrdinalIgnoreCase))
         continue;
+    // Keep the repo's tuned offsets, but select the formation this profile
+    // asks for (the presets default to two-row).
+    var partyFive = profile.CreatePartyFiveSettings(PartyFiveKit.Settings.Load());
     var options = new FullPackKit.Options
     {
         Seed = seed,
@@ -69,7 +77,7 @@ foreach (var (name, label, preset) in modes)
         SkillOverhaul = profile.QoL.ToSkillOverhaul(),
         WeaponBulkUpgrade = profile.QoL.ToWeaponBulkUpgrade(),
         WeaponDropLevel = profile.Balance.ToWeaponDropLevel(),
-        PartyFive = PartyFiveKit.Settings.Load(),
+        PartyFive = partyFive,
         FirstPerson = new FirstPersonCameraKit.Settings { Enabled = false },
         Language = language,
         LanguagePackRoot = langRoot,
@@ -87,6 +95,7 @@ foreach (var (name, label, preset) in modes)
     var result = FullPackKit.RebuildAndPack(options);
     lines.Add($"[{label}] {seed}: preset={preset} pack={result.PackName}");
     lines.Add($"  dir: {result.PackDirectory}");
+    lines.Add($"  formation: {profile.PartyFormation}");
     lines.Add($"  languagePack: {(string.IsNullOrEmpty(result.LanguagePack) ? "(English)" : result.LanguagePack)}");
     lines.Add($"  edits: {result.Edits}");
     lines.Add("");
