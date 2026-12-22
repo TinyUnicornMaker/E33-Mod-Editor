@@ -1645,10 +1645,14 @@ public static class ScielCustomKit
         return n;
     }
 
-    // Canonical engine-function import constructor (mirrors
-    // MaelleSkillsKit.EnsureEngineFunction, whose Death's Bargain self-Curse
-    // works in-game): /Script/Engine package -> library -> Function. The
-    // flattened-fake-Engine shape CTDs on link; this exact chain resolves.
+    // Canonical engine-function import constructor: /Script/Engine package ->
+    // Class import (ClassName=Class) -> function import (ClassName=Object).
+    // Vanilla Sciel_LastChance/Doom use this exact shape, e.g.
+    //   [pkg] /Script/Engine (Package)
+    //   pkg=/Script/CoreUObject cls=Class  obj=GameplayStatics outer=<pkg>
+    //   pkg=/Script/CoreUObject cls=Object obj=SpawnObject      outer=<GameplayStatics>
+    // The old flattened shape (ClassName=GameplayStatics / ClassName=Function)
+    // produces unresolvable imports and breaks the script at link/call time.
     private static UAssetAPI.UnrealTypes.FPackageIndex EnsureEngineFunction(
         UAsset asset, string library, string functionName)
     {
@@ -1656,6 +1660,8 @@ public static class ScielCustomKit
         {
             var imp = asset.Imports[i];
             if (imp.ObjectName.ToString() != functionName) continue;
+            if (imp.ClassPackage.ToString() != "/Script/CoreUObject"
+                || imp.ClassName.ToString() != "Object") continue;
             if (!imp.OuterIndex.IsImport()) continue;
             var outer = asset.Imports[Math.Abs(imp.OuterIndex.Index) - 1].ObjectName.ToString();
             if (outer == library) return UAssetAPI.UnrealTypes.FPackageIndex.FromImport(i);
@@ -1665,14 +1671,19 @@ public static class ScielCustomKit
         {
             var imp = asset.Imports[i];
             if (imp.ObjectName.ToString() == "/Script/Engine" && imp.ClassName.ToString() == "Package")
-                enginePkg = UAssetAPI.UnrealTypes.FPackageIndex.FromImport(i);
-            if (imp.ObjectName.ToString() == library)
-                lib = UAssetAPI.UnrealTypes.FPackageIndex.FromImport(i);
+            { enginePkg = UAssetAPI.UnrealTypes.FPackageIndex.FromImport(i); break; }
         }
         enginePkg ??= asset.AddImport(new Import("/Script/CoreUObject", "Package",
             UAssetAPI.UnrealTypes.FPackageIndex.FromRawIndex(0), "/Script/Engine", false, asset));
-        lib ??= asset.AddImport(new Import("/Script/CoreUObject", library, enginePkg, library, false, asset));
-        return asset.AddImport(new Import("/Script/CoreUObject", "Function", lib, functionName, false, asset));
+        for (int i = 0; i < asset.Imports.Count; i++)
+        {
+            var imp = asset.Imports[i];
+            if (imp.ObjectName.ToString() != library || imp.ClassName.ToString() != "Class") continue;
+            if (imp.OuterIndex is { } oi && oi.Index == enginePkg.Index)
+            { lib = UAssetAPI.UnrealTypes.FPackageIndex.FromImport(i); break; }
+        }
+        lib ??= asset.AddImport(new Import("/Script/CoreUObject", "Class", enginePkg, library, false, asset));
+        return asset.AddImport(new Import("/Script/CoreUObject", "Object", lib, functionName, false, asset));
     }
 
     private static int PatchBargainSelfCurse(string modDir)
@@ -1758,25 +1769,30 @@ public static class ScielCustomKit
                     new[] { FName.FromString(bp, propName) }, destOwner)),
             };
         }
+        const string cursedPkg = "/Game/Gameplay/Buffs/GenericBuff/BP_BattleBuff_Cursed";
+        var cursedIdx = LuneSkillsKit.EnsureObjectImport(bp, cursedPkg,
+            "BP_BattleBuff_Cursed_C", "BP_BattleBuff_Cursed_C", "/Script/Engine");
+        LuneSkillsKit.EnsureObjectImport(bp, cursedPkg,
+            "Default__BP_BattleBuff_Cursed_C", "BP_BattleBuff_Cursed_C", cursedPkg);
         var spawnLocal = Local("CallFunc_SpawnObject_ReturnValue", p => p is FObjectProperty);
         var successLocal = Local("CallFunc_ActivateBuff_Success", p => p.GetType().Name.Contains("Bool"));
+        foreach (var p in props)
+            if (p is FObjectProperty op && p.Name.ToString() == "CallFunc_SpawnObject_ReturnValue")
+                op.PropertyClass = cursedIdx;
         fn.LoadedProperties = props.ToArray();
 
         // Self-Curse, Maelle Death's Bargain shape (her history: bare
         // ApplyBuff does NOT bind Cursed to a player — only
         // SpawnObject+ActivateBuff registers its hooks). TurnDuration 1:
         // expires at once, killing Sciel through the status pipeline.
+        // Mirror vanilla AutoCurse/Doom bytecode: CallMath for SpawnObject /
+        // SetIntPropertyByName, LocalVirtualFunction for ActivateBuff.
         var spawnFn = EnsureEngineFunction(bp, "GameplayStatics", "SpawnObject");
         var setIntFn = EnsureEngineFunction(bp, "KismetSystemLibrary", "SetIntPropertyByName");
-        const string cursedPkg = "/Game/Gameplay/Buffs/GenericBuff/BP_BattleBuff_Cursed";
-        var cursedIdx = LuneSkillsKit.EnsureObjectImport(bp, cursedPkg,
-            "BP_BattleBuff_Cursed_C", "BP_BattleBuff_Cursed_C", "/Script/Engine");
-        LuneSkillsKit.EnsureObjectImport(bp, cursedPkg,
-            "Default__BP_BattleBuff_Cursed_C", "BP_BattleBuff_Cursed_C", cursedPkg);
         var spawn = new EX_LetObj
         {
             VariableExpression = spawnLocal,
-            AssignmentExpression = new EX_FinalFunction
+            AssignmentExpression = new EX_CallMath
             {
                 StackNode = spawnFn,
                 Parameters = new KismetExpression[]
@@ -1786,7 +1802,7 @@ public static class ScielCustomKit
                 },
             },
         };
-        var setDuration = new EX_FinalFunction
+        var setDuration = new EX_CallMath
         {
             StackNode = setIntFn,
             Parameters = new KismetExpression[]
@@ -1799,7 +1815,7 @@ public static class ScielCustomKit
         var activate = new EX_Context
         {
             ObjectExpression = StatsForCaster(),
-            ContextExpression = new EX_VirtualFunction
+            ContextExpression = new EX_LocalVirtualFunction
             {
                 VirtualFunctionName = FName.FromString(bp, "ActivateBuff"),
                 Parameters = new KismetExpression[]

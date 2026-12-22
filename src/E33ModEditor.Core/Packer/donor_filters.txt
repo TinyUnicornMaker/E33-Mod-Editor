@@ -66,6 +66,8 @@ BP_Buff_FireRage_HasTakenAnyDamage
 BP_Buff_Lune_LightningCarved_Parent
 BP_CharacterData
 BP_CharacterSkillGraphSystem
+BP_PassiveEffectInstance
+WBP_GM_LuminaElementShort
 BP_DA_CharacterStatsPerLevelScalingProfile
 # Boss BPs whose "keep the full moveset" kits (MaskKeeperKit / SireneKit) copy
 # these donors into the pack — must be extracted or those kits silently skip.
@@ -139,6 +141,8 @@ BP_LU_GradientOvercharge
 BP_LU_HealOnParry
 BP_LU_HealingCounter
 BP_LU_Immaculate
+# Unlucky Mark donor: weapon passive that applies Mark on cheap Skills.
+BP_LU_InflictMarkIfLess4Ap
 BP_LU_IncreaseCounterDamage
 BP_LU_LongerDodge
 BP_LU_Masks_DMG+BonusStackOnOverchargedSkillsChain

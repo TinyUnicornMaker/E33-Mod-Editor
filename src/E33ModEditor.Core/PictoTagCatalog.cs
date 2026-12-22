@@ -63,7 +63,7 @@ public static class PictoTagCatalog
 
     private static string[] T(params string[] tags) => tags;
 
-    public static readonly Rule[] Rules =
+    private static readonly Rule[] RulesCore =
     {
         // ── Painter conversions ───────────────────────────────────────────
         // Element conversion; Damage is the broad fallback, Element is the
@@ -138,8 +138,11 @@ public static class PictoTagCatalog
 
         // ── Auto / SOS status starters ────────────────────────────────────
         new("AutoCurse", T(Buff, StatusEffects)),
+        new("AutoBurn", T(Buff, StatusEffects)),
         new("AutoBerserk", T(Buff, StatusEffects)),
         new("AutoBlight", T(Buff, StatusEffects)),
+        new("AutoDizzy", T(Buff, StatusEffects)),
+        new("AutoExhaust", T(Buff, StatusEffects)),
         new("SosCurse", T(Buff, StatusEffects), T(Damage, Buff)),
         new("SosBerserk", T(Buff, StatusEffects), T(Damage, Buff)),
         new("SosBlight", T(Buff, StatusEffects), T(Damage, Buff)),
@@ -179,6 +182,7 @@ public static class PictoTagCatalog
         new("Infinite", T(Defense)),
         new("UnoPuncho", T(Damage)),
         new("AliciasSuffering", T(Burn, StatusEffects)),
+        new("UnluckyMark", T(Mark, StatusEffects), T(Mark, Break, StatusEffects)),
 
         // ── Damage / health trade-offs ────────────────────────────────────
         // Our François's Shell rows clone Glass Cannon, so the donor only
@@ -192,6 +196,9 @@ public static class PictoTagCatalog
         new("AttackLifesteal2", T(BaseAttack, Heal, Lifesteal), T(BaseAttack, Heal)),
         new("AttackLifesteal3", T(BaseAttack, Heal, Lifesteal), T(BaseAttack, Heal)),
     };
+
+    /// <summary>All category rules, including every 1.5 batch kit discovered by <see cref="Pictos15Registry"/>.</summary>
+    public static Rule[] Rules => RulesCore.Concat(Pictos15Registry.TagRules).ToArray();
 
     /// <summary>All valid category tags, including the four new ones.</summary>
     public static readonly IReadOnlySet<string> AllTags = new HashSet<string>(StringComparer.Ordinal)

@@ -692,10 +692,17 @@ public static class MaelleSkillsKit
             .FirstOrDefault(p => p is FBoolProperty && p.Name.ToString() == "K2Node_SwitchInteger_CmpSuccess");
         if (objProp is null || boolProp is null) return 0;
 
+        const string cursedPkg = "/Game/Gameplay/Buffs/GenericBuff/BP_BattleBuff_Cursed";
+        var cursedIdx = LuneSkillsKit.EnsureObjectImport(bp, cursedPkg,
+            "BP_BattleBuff_Cursed_C", "BP_BattleBuff_Cursed_C", "/Script/Engine");
+        LuneSkillsKit.EnsureObjectImport(bp, cursedPkg,
+            "Default__BP_BattleBuff_Cursed_C", "BP_BattleBuff_Cursed_C", cursedPkg);
+
         var props = (fn.LoadedProperties ?? Array.Empty<FProperty>()).ToList();
         var ownerIdx = FPackageIndex.FromExport(bp.Exports.IndexOf(fn));
-        var spawnProp = (FProperty)ShallowClone(objProp);
+        var spawnProp = (FObjectProperty)ShallowClone(objProp);
         spawnProp.Name = FName.FromString(bp, "CallFunc_SpawnObject_ReturnValue");
+        spawnProp.PropertyClass = cursedIdx;
         props.Add(spawnProp);
         var successProp = (FProperty)ShallowClone(boolProp);
         successProp.Name = FName.FromString(bp, "CallFunc_ActivateBuff_Success");
@@ -712,16 +719,15 @@ public static class MaelleSkillsKit
 
         var spawnFn = EnsureEngineFunction(bp, "GameplayStatics", "SpawnObject");
         var setIntFn = EnsureEngineFunction(bp, "KismetSystemLibrary", "SetIntPropertyByName");
-        const string cursedPkg = "/Game/Gameplay/Buffs/GenericBuff/BP_BattleBuff_Cursed";
-        var cursedIdx = LuneSkillsKit.EnsureObjectImport(bp, cursedPkg,
-            "BP_BattleBuff_Cursed_C", "BP_BattleBuff_Cursed_C", "/Script/Engine");
-        LuneSkillsKit.EnsureObjectImport(bp, cursedPkg,
-            "Default__BP_BattleBuff_Cursed_C", "BP_BattleBuff_Cursed_C", cursedPkg);
 
+        // Mirror vanilla AutoCurse/Sciel-Doom bytecode exactly: SpawnObject and
+        // SetIntPropertyByName compile as EX_CallMath, ActivateBuff as
+        // EX_LocalVirtualFunction. A mismatched call token or malformed engine
+        // import can make the whole skill script fail to link/run.
         var spawn = new EX_LetObj
         {
             VariableExpression = spawnLocal,
-            AssignmentExpression = new EX_FinalFunction
+            AssignmentExpression = new EX_CallMath
             {
                 StackNode = spawnFn,
                 Parameters = new KismetExpression[]
@@ -731,7 +737,7 @@ public static class MaelleSkillsKit
                 },
             },
         };
-        var setDuration = new EX_FinalFunction
+        var setDuration = new EX_CallMath
         {
             StackNode = setIntFn,
             Parameters = new KismetExpression[]
@@ -744,7 +750,7 @@ public static class MaelleSkillsKit
         var activate = new EX_Context
         {
             ObjectExpression = Stats(),
-            ContextExpression = new EX_VirtualFunction
+            ContextExpression = new EX_LocalVirtualFunction
             {
                 VirtualFunctionName = FName.FromString(bp, "ActivateBuff"),
                 Parameters = new KismetExpression[]
@@ -780,23 +786,30 @@ public static class MaelleSkillsKit
         {
             var imp = asset.Imports[i];
             if (imp.ObjectName.ToString() != functionName) continue;
+            if (imp.ClassPackage.ToString() != "/Script/CoreUObject" || imp.ClassName.ToString() != "Object") continue;
             if (!imp.OuterIndex.IsImport()) continue;
             var outer = asset.Imports[Math.Abs(imp.OuterIndex.Index) - 1].ObjectName.ToString();
             if (outer == library) return FPackageIndex.FromImport(i);
         }
-        FPackageIndex? enginePkg = null, lib = null;
+        FPackageIndex? enginePkg = null;
         for (int i = 0; i < asset.Imports.Count; i++)
         {
             var imp = asset.Imports[i];
             if (imp.ObjectName.ToString() == "/Script/Engine" && imp.ClassName.ToString() == "Package")
-                enginePkg = FPackageIndex.FromImport(i);
-            if (imp.ObjectName.ToString() == library)
-                lib = FPackageIndex.FromImport(i);
+            { enginePkg = FPackageIndex.FromImport(i); break; }
         }
         enginePkg ??= asset.AddImport(new Import("/Script/CoreUObject", "Package",
             FPackageIndex.FromRawIndex(0), "/Script/Engine", false, asset));
-        lib ??= asset.AddImport(new Import("/Script/CoreUObject", library, enginePkg, library, false, asset));
-        return asset.AddImport(new Import("/Script/CoreUObject", "Function", lib, functionName, false, asset));
+        FPackageIndex? lib = null;
+        for (int i = 0; i < asset.Imports.Count; i++)
+        {
+            var imp = asset.Imports[i];
+            if (imp.ObjectName.ToString() != library || imp.ClassName.ToString() != "Class") continue;
+            if (imp.OuterIndex is { } oi && oi.Index == enginePkg.Index)
+            { lib = FPackageIndex.FromImport(i); break; }
+        }
+        lib ??= asset.AddImport(new Import("/Script/CoreUObject", "Class", enginePkg, library, false, asset));
+        return asset.AddImport(new Import("/Script/CoreUObject", "Object", lib, functionName, false, asset));
     }
 
     // ──────────────────────────────────────────────────────────────────────
@@ -878,6 +891,8 @@ public static class MaelleSkillsKit
     /// <summary>The four new Maelle moves (donor clones, floating graph nodes).</summary>
     public static readonly MaelleNewMove[] NewMoves =
     {
+        // All added moves follow the same Maelle rule as her standard moves:
+        // 0.75 × clamp(AP), split across hits (PerHit).
         // Lumière Above: Rain of Fire clone — Lightning barrage, no Burn,
         // switches Defensive, ×2 in Virtuose. Single target: it inherits the
         // donor's TargetingType (NewEnumerator1, same as Payback/Pyrolyse).
@@ -885,13 +900,13 @@ public static class MaelleSkillsKit
             "DA_Skill_Maelle_LumiereAbove", "BP_Battle_SkillScript_LumiereAbove", "LumiereAbove",
             "DA_Skill_Maelle_NEW9_RainOfFire", "BP_Battle_SkillScript_New9_RainOfFire", "RainOfFire",
             15, "Lumière Above",
-            "Deals <keyword id=\"DamageMultiplier\">2.53x</> single target <keyword id=\"Element_Lightning\">Lightning</> damage per hit. 2 hits.\n" +
+            $"Deals {GoldPerHit(15, 2)} single target <keyword id=\"Element_Lightning\">Lightning</> damage per hit. 2 hits.\n" +
             "Switches to <keyword id=\"Stance_Defensive\">Defensive Stance</>.\n" +
             "<keyword id=\"Stance_Virtuose\">Virtuose Stance</>: deal <keyword id=\"DamageMultiplier\">2.00x</> more damage.",
-            "<keyword id=\"DamageMultiplier\">2.53x</> <keyword id=\"Element_Lightning\">Lightning</> damage per hit. 2 hits.\n" +
+            $"{GoldPerHit(15, 2)} <keyword id=\"Element_Lightning\">Lightning</> damage per hit. 2 hits.\n" +
             "Switches to <keyword id=\"Stance_Defensive\">Defensive Stance</>.\n" +
             "<keyword id=\"Stance_Virtuose\">Virtuose Stance</>: deal 2.00x more damage.",
-            2.5324, 2, "Lightning",
+            PerHit(15, 2), 2, "Lightning",
             Position: new FVector2D(125f, 1225f)),
 
         // Revers Fatal: Thermal Arc (Combustion) clone — Lightning nuke, consumes
@@ -901,13 +916,13 @@ public static class MaelleSkillsKit
             "DA_Skill_Maelle_ReversFatal", "BP_Battle_SkillScript_ReversFatal", "ReversFatal",
             "DA_Skill_Maelle_NEW19_InvigoratingFire", "BP_Battle_SkillScript_New19_InvigoratingFire", "InvigoratingFire",
             17, "Revers Fatal",
-            "Deals <keyword id=\"DamageMultiplier\">4.09x</> single target <keyword id=\"Element_Lightning\">Lightning</> damage per hit. 2 hits.\n" +
+            $"Deals {GoldPerHit(17, 2)} single target <keyword id=\"Element_Lightning\">Lightning</> damage per hit. 2 hits.\n" +
             "<keyword id=\"Consume_Generic\">Consumes</> up to 10000 <keyword id=\"StatusEffect_Burn\">Burn</>: deal <keyword id=\"DamageMultiplier\">5%</> more damage per <keyword id=\"StatusEffect_Burn\">Burn</> consumed.\n" +
             "<keyword id=\"Stance_Virtuose\">Virtuose Stance</>: also inflicts <keyword id=\"Buff_Slow\">Greater Slow</> and <keyword id=\"Buff_Defenseless\">Greater Defenceless</> for 3 turns.",
-            "<keyword id=\"DamageMultiplier\">4.09x</> <keyword id=\"Element_Lightning\">Lightning</> damage per hit. 2 hits.\n" +
+            $"{GoldPerHit(17, 2)} <keyword id=\"Element_Lightning\">Lightning</> damage per hit. 2 hits.\n" +
             "Consumes <keyword id=\"StatusEffect_Burn\">Burn</>: deal 5% more damage per <keyword id=\"StatusEffect_Burn\">Burn</> consumed.\n" +
             "<keyword id=\"Stance_Virtuose\">Virtuose Stance</>: inflicts <keyword id=\"Buff_Slow\">Greater Slow</> and <keyword id=\"Buff_Defenseless\">Greater Defenceless</> for 3 turns.",
-            4.0926, 2, "Lightning",
+            PerHit(17, 2), 2, "Lightning",
             Position: new FVector2D(250f, 1225f)),
 
         // Déviation Absolue: Payback clone — 19 AP Lightning counter, −2 AP per
@@ -916,13 +931,13 @@ public static class MaelleSkillsKit
             "DA_Skill_Maelle_DeviationAbsolue", "BP_Battle_SkillScript_DeviationAbsolue", "DeviationAbsolue",
             "DA_Skill_Maelle_NEW13_Payback", "BP_Battle_SkillScript_New13_Payback", "Payback",
             19, "Déviation Absolue",
-            "Deals <keyword id=\"DamageMultiplier\">13.23x</> single target <keyword id=\"Element_Lightning\">Lightning</> damage. 1 hit.\n" +
+            $"Deals {Gold(PerHit(19, 1))} single target <keyword id=\"Element_Lightning\">Lightning</> damage. 1 hit.\n" +
             "Reduced <keyword id=\"APShard\">AP</> cost by 2 for each attack parried since last turn.\n" +
             "Can <keyword id=\"Break\">Break</>",
-            "<keyword id=\"DamageMultiplier\">13.23x</> <keyword id=\"Element_Lightning\">Lightning</> damage. 1 hit.\n" +
+            $"{Gold(PerHit(19, 1))} <keyword id=\"Element_Lightning\">Lightning</> damage. 1 hit.\n" +
             "Reduced <keyword id=\"APShard\">AP</> cost by 2 for each attack parried last turn.\n" +
             "Can <keyword id=\"Break\">Break</>",
-            13.2278, 1, "Lightning",
+            PerHit(19, 1), 1, "Lightning",
             Position: new FVector2D(375f, 1225f)),
 
         // For Those Who Come After: Gustave's Homage clone — 8-hit Lightning,
@@ -931,15 +946,15 @@ public static class MaelleSkillsKit
             "DA_Skill_Maelle_ForThoseWhoComeAfter", "BP_Battle_SkillScript_ForThoseWhoComeAfter", "ForThoseWhoComeAfter",
             "DA_Skill_Maelle_GustaveSMemoire", "BP_Battle_SkillScript_GustaveSMemoire", "GustaveSMemoire",
             21, "For Those Who Come After",
-            "Deals <keyword id=\"DamageMultiplier\">2.67x</> single target <keyword id=\"Element_Lightning\">Lightning</> damage per hit. 8 hits.\n" +
+            $"Deals {GoldPerHit(21, 8)} single target <keyword id=\"Element_Lightning\">Lightning</> damage per hit. 8 hits.\n" +
             "The final hit deals <keyword id=\"DamageMultiplier\">2.00x</> damage.\n" +
             "Increased damage to <keyword id=\"StatusEffect_Mark\">Marked</> targets.\n" +
             "Doesn't remove Mark.",
-            "<keyword id=\"DamageMultiplier\">2.67x</> <keyword id=\"Element_Lightning\">Lightning</> damage per hit. 8 hits.\n" +
+            $"{GoldPerHit(21, 8)} <keyword id=\"Element_Lightning\">Lightning</> damage per hit. 8 hits.\n" +
             "The final hit deals <keyword id=\"DamageMultiplier\">2.00x</> damage.\n" +
             "Increased damage to <keyword id=\"StatusEffect_Mark\">Marked</> targets.\n" +
             "Doesn't remove Mark.",
-            2.6721, 8, "Lightning",
+            PerHit(21, 8), 8, "Lightning",
             Position: new FVector2D(500f, 1225f)),
 
         // Vengeance Ardente: Revenge clone — 16 AP Fire counter, +50%/hit received.
@@ -948,13 +963,13 @@ public static class MaelleSkillsKit
             "DA_Skill_Maelle_VengeanceArdente", "BP_Battle_SkillScript_VengeanceArdente", "VengeanceArdente",
             "DA_Skill_Maelle_Revenge", "BP_Battle_SkillScript_Revenge", "Revenge",
             16, "Vengeance Ardente",
-            "Deals <keyword id=\"DamageMultiplier\">6.44x</> single target <keyword id=\"Element_Fire\">Fire</> damage. 1 hit.\n" +
+            $"Deals {Gold(PerHit(16, 1))} single target <keyword id=\"Element_Fire\">Fire</> damage. 1 hit.\n" +
             "Damage increased <keyword id=\"DamageMultiplier\">+50%</> for each hit received since the previous turn.\n" +
             "Can <keyword id=\"Break\">Break</>",
-            "<keyword id=\"DamageMultiplier\">6.44x</> <keyword id=\"Element_Fire\">Fire</> damage. 1 hit.\n" +
+            $"{Gold(PerHit(16, 1))} <keyword id=\"Element_Fire\">Fire</> damage. 1 hit.\n" +
             "Damage increased +50% for each hit received since the previous turn.\n" +
             "Can <keyword id=\"Break\">Break</>",
-            6.4387, 1, "Fire",
+            PerHit(16, 1), 1, "Fire",
             Position: new FVector2D(125f, 1325f)),
 
         // Alicia's Nightmare: Pyrolyse clone — 21 AP Fire, 30 Burn/hit (+20 in
@@ -963,13 +978,13 @@ public static class MaelleSkillsKit
             "DA_Skill_Maelle_AliciasNightmare", "BP_Battle_SkillScript_AliciasNightmare", "AliciasNightmare",
             "DA_Skill_Maelle_Pyrolyse", "BP_Battle_SkillScript_Pyrolyse", "Pyrolyse",
             21, "Alicia's Nightmare",
-            "Deals <keyword id=\"DamageMultiplier\">7.13x</> single target <keyword id=\"Element_Fire\">Fire</> damage per hit. 3 hits.\n" +
+            $"Deals {GoldPerHit(21, 3)} single target <keyword id=\"Element_Fire\">Fire</> damage per hit. 3 hits.\n" +
             "Applies 30 <keyword id=\"StatusEffect_Burn\">Burn</> per hit.\n" +
             "<keyword id=\"Stance_Offensive\">Offensive Stance</>: Applies 20 more <keyword id=\"StatusEffect_Burn\">Burn</> per hit.",
-            "<keyword id=\"DamageMultiplier\">7.13x</> <keyword id=\"Element_Fire\">Fire</> damage per hit. 3 hits.\n" +
+            $"{GoldPerHit(21, 3)} <keyword id=\"Element_Fire\">Fire</> damage per hit. 3 hits.\n" +
             "Applies 30 <keyword id=\"StatusEffect_Burn\">Burn</> per hit.\n" +
             "<keyword id=\"Stance_Offensive\">Offensive Stance</>: Applies 20 more <keyword id=\"StatusEffect_Burn\">Burn</> per hit.",
-            7.1257, 3, "Fire",
+            PerHit(21, 3), 3, "Fire",
             Position: new FVector2D(250f, 1325f)),
 
         // Blade Waltz: Sword Ballet clone — 18 AP weapon-element, crits ×2.
@@ -979,12 +994,12 @@ public static class MaelleSkillsKit
             "DA_Skill_Maelle_BladeWaltz", "BP_Battle_SkillScript_BladeWaltz", "BladeWaltz",
             "DA_Skill_Maelle_SwordBallet", "BP_Battle_SkillScript_SwordBallet", "SwordBallet",
             18, "Blade Waltz",
-            "Deals <keyword id=\"DamageMultiplier\">2.08x</> single target damage per hit. 5 hits.\n" +
+            $"Deals {GoldPerHit(18, 5)} single target damage per hit. 5 hits.\n" +
             "Uses weapon's element.\n" +
             "<keyword id=\"CriticalHit\">Critical Hits</> deal double damage.",
-            "<keyword id=\"DamageMultiplier\">2.08x</> {{DynamicElement}} damage per hit. 5 hits.\n" +
+            $"{GoldPerHit(18, 5)} {{DynamicElement}} damage per hit. 5 hits.\n" +
             "<keyword id=\"CriticalHit\">Critical Hits</> deal double damage.",
-            2.0811, 5, null,
+            PerHit(18, 5), 5, null,
             Position: new FVector2D(375f, 1325f)),
 
         // L'Acte Final Incendiaire: Burning Canvas clone — 20 AP, retheme Fire,
@@ -994,11 +1009,11 @@ public static class MaelleSkillsKit
             "DA_Skill_Maelle_LActeFinalIncendiaire", "BP_Battle_SkillScript_LActeFinalIncendiaire", "LActeFinalIncendiaire",
             "DA_Skill_Maelle_BurningCanvas", "BP_Battle_SkillScript_BurningCanvas", "BurningCanvas",
             20, "L'Acte Final Incendiaire",
-            "Deals <keyword id=\"DamageMultiplier\">3.36x</> single target <keyword id=\"Element_Fire\">Fire</> damage per hit. 5 hits.\n" +
+            $"Deals {GoldPerHit(20, 5)} single target <keyword id=\"Element_Fire\">Fire</> damage per hit. 5 hits.\n" +
             "Applies 5 <keyword id=\"StatusEffect_Burn\">Burn</> per hit. Deal <keyword id=\"DamageMultiplier\">1%</> more damage per <keyword id=\"StatusEffect_Burn\">Burn</> on the target.",
-            "<keyword id=\"DamageMultiplier\">3.36x</> <keyword id=\"Element_Fire\">Fire</> damage per hit. 5 hits.\n" +
+            $"{GoldPerHit(20, 5)} <keyword id=\"Element_Fire\">Fire</> damage per hit. 5 hits.\n" +
             "Applies 5 <keyword id=\"StatusEffect_Burn\">Burn</> per hit. Deal 1% more damage per <keyword id=\"StatusEffect_Burn\">Burn</> on the target.",
-            3.3632, 5, "Fire",
+            PerHit(20, 5), 5, "Fire",
             Position: new FVector2D(500f, 1325f)),
     };
 

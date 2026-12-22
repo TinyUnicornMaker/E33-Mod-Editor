@@ -1,3 +1,4 @@
+using Newtonsoft.Json.Linq;
 using UAssetAPI;
 using UAssetAPI.ExportTypes;
 using UAssetAPI.Kismet.Bytecode;
@@ -25,6 +26,53 @@ namespace E33ModEditor.Core.Loot;
 /// </summary>
 public static class DialogueRewardKit
 {
+    /// <summary>A fixed story item grant read from a staged dialogue Blueprint.</summary>
+    public sealed record StoryGrant(string ItemId, string Grant, string Where);
+
+    /// <summary>Dialogue grants currently shipping plus the original IDs they replaced.</summary>
+    public sealed record StoryGrantManifest(IReadOnlyList<StoryGrant> Grants, IReadOnlySet<string> ReplacedOriginals);
+
+    private static readonly Dictionary<string, (string Grant, string Area)> StoryGrantLabels =
+        new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["BP_Dialogue_TroubadourCantPlay"] = ("Troubadour dodge-trial reward", "Stone Quarry"),
+            ["BP_Dialog_SpiritPortier"] = ("Spirit Portier trial reward", "Door Maze"),
+            ["BP_Dialog_Goblu_DemineurMissingMine"] = ("Goblu Demineur quest reward", "Flying Waters"),
+            ["BP_Dialogue_SleepingBenisseur"] = ("Sleeping Benisseur fountain reward", "Red Woods"),
+            ["BP_Dialog_JarNeedLight"] = ("Jar Need Light quest reward", "Spring Meadows"),
+            ["BP_Dialog_Merchant_GV_GestralBazar1"] = ("Jujubree's Weird Pictos conversion", "Gestral Village"),
+            ["BP_Dialogue_GV_GestralGambler"] = ("Gestral gambling quiz reward", "Gestral Village"),
+            ["BP_Dialogue_HiddenArena_Keeper"] = ("Hidden Arena Keeper reward", "Hidden Gestral Arena"),
+            ["BP_Dialogue_GV_Golgra"] = ("Golgra's tournament gift", "Gestral Village"),
+            ["BP_Dialogue_GV_ArenaRegistrar"] = ("Arena Registrar tournament payout", "Gestral Arena"),
+            ["BP_Dialogue_GV_OnoPuncho"] = ("Ono Puncho 9,999-damage objective reward", "Gestral Village"),
+        };
+
+    private static (string Grant, string Area) StoryGrantLabel(string stem) =>
+        StoryGrantLabels.TryGetValue(stem, out var label)
+            ? label
+            : (HumanizeStem(stem), "Dialogue");
+
+    private static string HumanizeStem(string stem) =>
+        System.Text.RegularExpressions.Regex.Replace(
+            stem.StartsWith("BP_Dialogue_", StringComparison.OrdinalIgnoreCase)
+                ? stem["BP_Dialogue_".Length..]
+                : stem.StartsWith("BP_Dialog_", StringComparison.OrdinalIgnoreCase)
+                    ? stem["BP_Dialog_".Length..]
+                    : stem,
+            "(?<=[a-z])(?=[A-Z])", " ");
+
+    private static StoryGrant MakeStoryGrant(string itemId, string stem, string? subLabel = null)
+    {
+        var (grant, area) = StoryGrantLabel(stem);
+        if (!string.IsNullOrWhiteSpace(subLabel))
+            grant = $"{grant} — {subLabel}";
+        return new StoryGrant(
+            WeaponFamilyIdentityKit.CanonicalId(itemId),
+            grant,
+            $"{area} · {stem}");
+    }
+
     private static readonly (string Stem, string Original, string Type, int Tier, int? Context, bool NoDefense)[] Grants =
     {
         ("BP_Dialogue_TroubadourCantPlay", "HealingParry", "Pictos", 2, null, false),
@@ -41,6 +89,18 @@ public static class DialogueRewardKit
         // defence bump (NoDefense filters RandomizerKit.DefensePictos).
         ("BP_Dialogue_SleepingBenisseur", "Recovery", "Pictos", 4, null, true),
         ("BP_Dialog_JarNeedLight", "HealingTint_Shard", "Pictos", 1, null, false),
+        // Gestral Village event rewards: the Weird Pictos conversion at
+        // Jujubree's stall and the gambling quiz at the private club. Both
+        // roll a seeded T2 picto like any other drop.
+        ("BP_Dialog_Merchant_GV_GestralBazar1", "AugmentedAim", "Pictos", 2, null, false),
+        ("BP_Dialogue_GV_GestralGambler", "Roulette", "Pictos", 2, null, false),
+    };
+
+    /// <summary>CDO struct property holding the reward for blueprints whose
+    /// grant is not in the default Reward/RewardOnCompletion pair.</summary>
+    private static readonly Dictionary<string, string> RewardProps = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["BP_Dialog_Merchant_GV_GestralBazar1"] = "Reward_WeirdPictosConverted",
     };
 
     /// <summary>Quantity patches: (dialogue stem, vanilla amount, new amount).
@@ -117,9 +177,20 @@ public static class DialogueRewardKit
     /// omitted. Guaranteed gifts repeat a same-tier owner weapon rather than
     /// leaving the vanilla value.</summary>
     public static Dictionary<string, string> Apply(string modDir, LootCatalog catalog, Random rng,
-        RandomizerKit.LootPlacement placement)
+        RandomizerKit.LootPlacement placement, ISet<string>? granted = null)
     {
         var swaps = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var storyGrants = new List<StoryGrant>();
+        void Granted(string id)
+        {
+            if (!string.IsNullOrWhiteSpace(id))
+                granted?.Add(WeaponFamilyIdentityKit.CanonicalId(id));
+        }
+        void RecordStory(string id, string stem, string? subLabel = null)
+        {
+            if (!string.IsNullOrWhiteSpace(id))
+                storyGrants.Add(MakeStoryGrant(id, stem, subLabel));
+        }
         foreach (var (stem, original, type, tier, context, noDefense) in Grants)
         {
             // Exact tier first: the dialogue loot-context is calibrated per
@@ -136,24 +207,36 @@ public static class DialogueRewardKit
             if (pick is null)
             {
                 System.Console.WriteLine($"[dialogue] pool dry at T{tier}, {stem} left vanilla");
+                Granted(original);
+                RecordStory(original, stem);
                 continue;
             }
+            var rewardId = string.Equals(type, "Weapon", System.StringComparison.OrdinalIgnoreCase)
+                ? WeaponFamilyIdentityKit.AliasFor(pick)
+                : pick;
             string path;
             try { path = CopyIntoMod(stem, modDir); }
             catch (System.Exception ex)
             {
                 System.Console.WriteLine($"[dialogue] {stem} not staged ({ex.GetType().Name}), left vanilla");
+                Granted(original);
+                RecordStory(original, stem);
                 continue;
             }
-            if (PatchRewardId(path, original, pick) == 0)
+            var rewardProp = RewardProps.GetValueOrDefault(stem);
+            if (PatchRewardId(path, original, rewardId, rewardProp) == 0)
             {
                 System.Console.WriteLine($"[dialogue] {stem} has no {original} grant, left vanilla");
+                Granted(original);
+                RecordStory(original, stem);
                 continue;
             }
             if (context is int ctx && PatchLootContext(path, ctx) != 1)
                 System.Console.WriteLine($"[dialogue] {stem} context pattern not unique, kept vanilla context");
-            System.Console.WriteLine($"[dialogue] {stem}: {original} -> {pick}");
-            swaps[original] = pick;
+            System.Console.WriteLine($"[dialogue] {stem}: {original} -> {rewardId}");
+            swaps[original] = rewardId;
+            Granted(rewardId);
+            RecordStory(rewardId, stem);
         }
         foreach (var (stem, arrayProp, tier, context) in ArrayGrants)
         {
@@ -173,6 +256,11 @@ public static class DialogueRewardKit
             {
                 System.Console.WriteLine($"[dialogue] {stem} has no swappable array grants, left vanilla");
                 continue;
+            }
+            foreach (var (_, reward) in got)
+            {
+                Granted(reward);
+                RecordStory(reward, stem);
             }
             if (context is int ctx2)
             {
@@ -242,22 +330,31 @@ public static class DialogueRewardKit
                 {
                     System.Console.WriteLine(
                         $"[dialogue] {stem}[{key}]: no {owner} T{tier} weapon in the tier list, kept vanilla");
+                    Granted(original);
+                    RecordStory(original, stem, owner);
                     continue;
                 }
                 if (string.Equals(original, owned, System.StringComparison.OrdinalIgnoreCase))
                 {
                     System.Console.WriteLine($"[dialogue] {stem}[{key}]: already {owned}, kept");
+                    Granted(original);
+                    RecordStory(original, stem, owner);
                     continue;
                 }
-                var n = PatchMapRewardKey(path, mapProp, key, owned);
+                var rewardId = WeaponFamilyIdentityKit.AliasFor(owned);
+                var n = PatchMapRewardKey(path, mapProp, key, rewardId);
                 if (n == 0)
                 {
                     System.Console.WriteLine($"[dialogue] {stem}[{key}]: patch missed, kept vanilla");
+                    Granted(original);
+                    RecordStory(original, stem, owner);
                     continue;
                 }
-                System.Console.WriteLine($"[dialogue] {stem}[{key}]: {original} -> {owned} ({owner} T{tier})");
-                swaps[original] = owned;
-                ownerPicks[owner] = owned;
+                System.Console.WriteLine($"[dialogue] {stem}[{key}]: {original} -> {rewardId} ({owner} T{tier})");
+                swaps[original] = rewardId;
+                ownerPicks[owner] = rewardId;
+                Granted(rewardId);
+                RecordStory(rewardId, stem, owner);
             }
         }
         foreach (var (stem, arrayProp, tier, slots) in OwnerArrayGrants)
@@ -280,14 +377,48 @@ public static class DialogueRewardKit
             {
                 System.Console.WriteLine(
                     $"[dialogue] {stem} has no matching {arrayProp} array, left vanilla");
+                foreach (var slot in slots)
+                {
+                    Granted(slot.Original);
+                    RecordStory(slot.Original, stem, slot.Owner);
+                }
                 continue;
             }
             foreach (var (original, replacement) in got)
+            {
+                Granted(replacement);
+                var owner = WeaponCharacter(catalog, WeaponFamilyIdentityKit.CanonicalId(replacement));
+                RecordStory(replacement, stem, owner.Length > 0 ? owner : null);
                 if (!string.Equals(original, replacement, System.StringComparison.OrdinalIgnoreCase))
                     swaps[original] = replacement;
+            }
             System.Console.WriteLine(
                 $"[dialogue] {stem}: {got.Count} owner-locked array grants -> T{tier}");
         }
+        // Ono Puncho's fixed reward is patched by SpecialPictosKit, not by the
+        // grant tables above; read it back so the codex still credits the quest.
+        try
+        {
+            var ono = System.IO.File.Exists(System.IO.Path.Combine(modDir,
+                "BP_Dialogue_GV_OnoPuncho.uasset"))
+                ? System.IO.Path.Combine(modDir, "BP_Dialogue_GV_OnoPuncho.uasset")
+                : FileCopy.FindUnder(modDir, "BP_Dialogue_GV_OnoPuncho.uasset");
+            if (ono is not null)
+            {
+                foreach (var id in ReadRewardIds(ono, "Reward")
+                             .Concat(ReadRewardIds(ono, "RewardOnCompletion"))
+                             .Distinct(StringComparer.OrdinalIgnoreCase))
+                {
+                    Granted(id);
+                    RecordStory(id, "BP_Dialogue_GV_OnoPuncho");
+                }
+            }
+        }
+        catch
+        {
+            // Optional fixed reward; leave it out if the Blueprint layout changed.
+        }
+        WriteStoryGrantManifest(modDir, storyGrants, swaps.Keys);
         return swaps;
     }
 
@@ -359,9 +490,12 @@ public static class DialogueRewardKit
         {
             var owner = slots[k].Owner;
             if (sharedPicks is not null && sharedPicks.TryGetValue(owner, out var shared))
-                picks[k] = shared;
+                picks[k] = WeaponFamilyIdentityKit.AliasFor(shared);
             else
-                picks[k] = TakeOwnedExactTierOrRepeat(catalog, placement, owner, tier, rng);
+            {
+                var drawn = TakeOwnedExactTierOrRepeat(catalog, placement, owner, tier, rng);
+                picks[k] = drawn is null ? null : WeaponFamilyIdentityKit.AliasFor(drawn);
+            }
         }
 
         if (cdo is RawExport raw)
@@ -653,16 +787,21 @@ public static class DialogueRewardKit
     }
 
     /// <summary>Rewrites every NameProperty equal to <paramref name="original"/>
-    /// inside the CDO Reward/RewardOnCompletion struct to
+    /// inside the CDO <paramref name="prop"/> struct (defaults to the
+    /// Reward/RewardOnCompletion pair when null) to
     /// <paramref name="replacement"/>. Returns the replacement count.</summary>
-    public static int PatchRewardId(string uassetPath, string original, string replacement)
+    public static int PatchRewardId(string uassetPath, string original, string replacement,
+        string? prop = null)
     {
         var asset = OpenAsset(uassetPath);
         var cdo = asset.Exports.OfType<NormalExport>()
             .FirstOrDefault(e => e.ObjectName.ToString().StartsWith("Default__", System.StringComparison.Ordinal));
         if (cdo is null) return 0;
         int n = 0;
-        foreach (var propName in new[] { "Reward", "RewardOnCompletion" })
+        var props = prop is null
+            ? new[] { "Reward", "RewardOnCompletion" }
+            : new[] { prop };
+        foreach (var propName in props)
         {
             var reward = cdo.Data.FirstOrDefault(p => DataTableEditor.CleanName(p.Name) == propName);
             if (reward is null) continue;
@@ -1010,6 +1149,222 @@ public static class DialogueRewardKit
                 if (System.IO.File.Exists(p)) System.IO.File.Delete(p);
             }
         }
+    }
+
+    /// <summary>Sidecar written next to the staged mod directory (never packed).</summary>
+    public static string StoryGrantManifestPath(string modDir)
+    {
+        var full = System.IO.Path.GetFullPath(modDir)
+            .TrimEnd(System.IO.Path.DirectorySeparatorChar, System.IO.Path.AltDirectorySeparatorChar);
+        var parent = System.IO.Path.GetDirectoryName(full) ?? full;
+        return System.IO.Path.Combine(parent, System.IO.Path.GetFileName(full) + ".story_grants.json");
+    }
+
+    private static void WriteStoryGrantManifest(string modDir, IEnumerable<StoryGrant> grants,
+        IEnumerable<string> replacedOriginals)
+    {
+        try
+        {
+            var unique = grants
+                .GroupBy(g => (g.ItemId, g.Grant, g.Where))
+                .Select(g => g.First())
+                .ToList();
+            var root = new JObject
+            {
+                ["grants"] = new JArray(unique.Select(g => new JObject
+                {
+                    ["item"] = g.ItemId,
+                    ["grant"] = g.Grant,
+                    ["where"] = g.Where,
+                })),
+                ["replaced"] = new JArray(replacedOriginals
+                    .Select(WeaponFamilyIdentityKit.CanonicalId)
+                    .Where(id => id.Length > 0)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .OrderBy(id => id, StringComparer.OrdinalIgnoreCase)),
+            };
+            System.IO.File.WriteAllText(StoryGrantManifestPath(modDir), root.ToString());
+        }
+        catch
+        {
+            // The codex can still fall back to reading the staged Blueprints.
+        }
+    }
+
+    /// <summary>
+    /// Reads the actual story grants currently staged for <paramref name="modDir"/>.
+    /// Prefers the sidecar written by <see cref="Apply"/> because the Keeper
+    /// reward array cannot be parsed after its enum sibling is removed; falls
+    /// back to reading the staged Blueprints when the sidecar is absent.
+    /// </summary>
+    public static StoryGrantManifest ReadStagedStoryGrants(string modDir)
+    {
+        var manifestPath = StoryGrantManifestPath(modDir);
+        if (System.IO.File.Exists(manifestPath))
+        {
+            try
+            {
+                var root = JObject.Parse(System.IO.File.ReadAllText(manifestPath));
+                var grants = (root["grants"] as JArray ?? new JArray())
+                    .OfType<JObject>()
+                    .Select(g => new StoryGrant(
+                        g.Value<string>("item") ?? "",
+                        g.Value<string>("grant") ?? "",
+                        g.Value<string>("where") ?? ""))
+                    .Where(g => g.ItemId.Length > 0)
+                    .ToList();
+                var replaced = new HashSet<string>(
+                    (root["replaced"] as JArray ?? new JArray())
+                        .Select(x => WeaponFamilyIdentityKit.CanonicalId(x.ToString()))
+                        .Where(id => id.Length > 0),
+                    StringComparer.OrdinalIgnoreCase);
+                if (grants.Count > 0) return new StoryGrantManifest(grants, replaced);
+            }
+            catch
+            {
+                // Fall through to the staged asset readers.
+            }
+        }
+        return ReadStagedStoryGrantsFromAssets(modDir);
+    }
+
+    private static StoryGrantManifest ReadStagedStoryGrantsFromAssets(string modDir)
+    {
+        var grants = new List<StoryGrant>();
+        var replaced = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        string? Find(string stem)
+        {
+            var staged = FileCopy.FindUnder(modDir, stem + ".uasset");
+            if (staged is not null) return staged;
+            try { return EnsureLocal(stem); }
+            catch { return null; }
+        }
+
+        foreach (var (stem, original, type, tier, context, noDefense) in Grants)
+        {
+            var path = Find(stem);
+            if (path is null) continue;
+            var rewardProp = RewardProps.GetValueOrDefault(stem);
+            List<string> ids;
+            try
+            {
+                ids = rewardProp is not null
+                    ? ReadRewardIds(path, rewardProp)
+                    : ReadRewardIds(path, "Reward")
+                        .Concat(ReadRewardIds(path, "RewardOnCompletion"))
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .ToList();
+            }
+            catch { continue; }
+            foreach (var id in ids.Where(id => !string.IsNullOrWhiteSpace(id)))
+            {
+                grants.Add(MakeStoryGrant(id, stem));
+                var canonical = WeaponFamilyIdentityKit.CanonicalId(id);
+                var canonicalOriginal = WeaponFamilyIdentityKit.CanonicalId(original);
+                if (!string.Equals(canonical, canonicalOriginal, StringComparison.OrdinalIgnoreCase))
+                    replaced.Add(canonicalOriginal);
+            }
+        }
+
+        foreach (var (stem, arrayProp, tier, context) in ArrayGrants)
+        {
+            var path = Find(stem);
+            if (path is null) continue;
+            try
+            {
+                foreach (var id in ReadRewardIds(path, arrayProp).Where(id => !string.IsNullOrWhiteSpace(id)))
+                    grants.Add(MakeStoryGrant(id, stem));
+            }
+            catch { /* Keeper loses its enum sibling after patching; the sidecar covers it. */ }
+        }
+
+        foreach (var (stem, mapProp, tier) in MapGrants)
+        {
+            var path = Find(stem);
+            if (path is null) continue;
+            try
+            {
+                foreach (var (key, value) in ReadMapRewardEntries(path, mapProp))
+                    if (!string.IsNullOrWhiteSpace(value))
+                        grants.Add(MakeStoryGrant(value, stem, MapKeyOwner(key)));
+            }
+            catch { /* optional read-back; sidecar covers it */ }
+        }
+
+        foreach (var (stem, arrayProp, tier, slots) in OwnerArrayGrants)
+        {
+            var path = Find(stem);
+            if (path is null) continue;
+            try
+            {
+                var ids = ReadOwnerRewardArrayIds(path, slots);
+                for (int k = 0; k < ids.Count && k < slots.Length; k++)
+                    if (!string.IsNullOrWhiteSpace(ids[k]))
+                        grants.Add(MakeStoryGrant(ids[k], stem, slots[k].Owner));
+            }
+            catch { /* optional read-back; sidecar covers it */ }
+        }
+
+        try
+        {
+            var ono = Find("BP_Dialogue_GV_OnoPuncho");
+            if (ono is not null)
+            {
+                foreach (var id in ReadRewardIds(ono, "Reward")
+                             .Concat(ReadRewardIds(ono, "RewardOnCompletion"))
+                             .Distinct(StringComparer.OrdinalIgnoreCase))
+                    grants.Add(MakeStoryGrant(id, "BP_Dialogue_GV_OnoPuncho"));
+            }
+        }
+        catch { /* optional fixed Ono Puncho read-back */ }
+
+        return new StoryGrantManifest(grants, replaced);
+    }
+
+    private static List<string> ReadOwnerRewardArrayIds(string uassetPath,
+        (string Original, string Owner)[] slots)
+    {
+        var out_ = new List<string>();
+        var asset = OpenAsset(uassetPath);
+        var cdo = asset.Exports.FirstOrDefault(
+            e => e.ObjectName.ToString().StartsWith("Default__", StringComparison.Ordinal));
+        if (cdo is RawExport raw)
+        {
+            var indices = slots.Select(s => asset.SearchNameReference(new FString(s.Original))).ToArray();
+            if (indices.Any(i => i < 0)) return out_;
+            var data = raw.Data;
+            var start = -1;
+            for (int i = 0; i + slots.Length * 16 + 8 <= data.Length && start < 0; i++)
+            {
+                var ok = true;
+                for (int k = 0; k < slots.Length; k++)
+                {
+                    if (System.BitConverter.ToInt32(data, i + k * 16) != indices[k]
+                        || System.BitConverter.ToInt32(data, i + k * 16 + 4) != 0)
+                    {
+                        ok = false;
+                        break;
+                    }
+                }
+                if (ok) start = i;
+            }
+            if (start < 0) return out_;
+            for (int k = 0; k < slots.Length; k++)
+            {
+                var idx = System.BitConverter.ToInt32(data, start + k * 16);
+                out_.Add(asset.GetNameReference(idx)?.ToString() ?? "");
+            }
+        }
+        else if (cdo is NormalExport ne)
+        {
+            var arr = ne.Data.FirstOrDefault(p => DataTableEditor.CleanName(p.Name) == "Rewards");
+            if (arr is null) return out_;
+            var nodes = WalkProps(arr).OfType<NamePropertyData>().ToList();
+            if (nodes.Count < slots.Length) return out_;
+            for (int k = 0; k < slots.Length; k++)
+                out_.Add(nodes[k].Value?.ToString() ?? "");
+        }
+        return out_;
     }
 
     /// <summary>

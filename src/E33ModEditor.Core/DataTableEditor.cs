@@ -926,6 +926,29 @@ public sealed partial class DataTableEditor
         return o;
     }
 
+    /// <summary>Resolved object/import name for an object property (used when
+    /// staging pins against the runtime archetype data asset).</summary>
+    public string ResolveObjectName(ObjectPropertyData o)
+    {
+        try
+        {
+            if (o.Value is null || o.Value.IsNull()) return "";
+            if (o.Value.IsExport())
+            {
+                var export = o.Value.ToExport(Asset);
+                var name = export?.ObjectName?.Value?.Value;
+                return string.IsNullOrEmpty(name) ? $"export:{o.Value.Index}" : name;
+            }
+            var import = o.Value.ToImport(Asset);
+            var iname = import?.ObjectName?.Value?.Value;
+            return string.IsNullOrEmpty(iname) ? $"import:{-o.Value.Index - 1}" : iname;
+        }
+        catch
+        {
+            return $"index:{o.Value?.Index ?? 0}";
+        }
+    }
+
     private Newtonsoft.Json.Linq.JToken ObjectRefJson(ObjectPropertyData o)
     {
         try

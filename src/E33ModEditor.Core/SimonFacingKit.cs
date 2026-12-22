@@ -7,39 +7,38 @@ using UAssetAPI.UnrealTypes;
 namespace E33ModEditor.Core;
 
 /// <summary>
-/// Simon (BP_EnemyBattle_Simon, inherited by _Phase2 and _ALPHA): keep his
-/// facing aimed at the centre of the party and stand farther back before each
-/// move.
+/// Simon (BP_EnemyBattle_Simon, inherited by _Phase2 and _ALPHA): aim his
+/// per-move target at the middle of the party instead of a random flank.
 ///
-/// <para>Vanilla picks <c>AcquireTargetRandomHero</c> for skills 1/2/3/4/6 and
-/// <c>AcquireTargetWithHigherHealth</c> for LifeTaker. With the five-member
-/// formation the random pick can be either flank, so Simon turns sharply
-/// between moves (reported as "phase 2 facing the wrong way"). Skill 7 already
-/// uses <c>GetMiddleHeroForFeedback</c> for exactly this reason. Point the
-/// rest of the rotation at the same helper: its one-out-parameter call shape
-/// is identical, so this is a name edit only and no bytecode offsets move.</para>
+/// <para>Vanilla picks <c>AcquireTargetRandomHero</c> for skills 1/2/3/4/6.
+/// With the five-member formation the random pick can be either flank, so
+/// Simon turns sharply between moves (reported as "facing the wrong way").
+/// Replace those calls with the base-class <c>AcquireTargetMiddleHero</c>.</para>
 ///
-/// <para>The distance argument of <c>StartMoveToControlledBySequence</c> is
-/// raised by <see cref="DistanceBonus"/>, so he stops farther from the party.
-/// The cap keeps Skill 7 (already 550) the farthest move instead of turning
-/// it into an outlier. Both phases inherit this blueprint, so the phase 1,
-/// phase 2 and Star Simon variants all pick up the change.</para>
+/// <para>It is essential to use an <c>AcquireTarget*</c> helper rather than
+/// <c>GetMiddleHeroForFeedback</c>: the Acquire* functions run
+/// <c>Acquire Targets</c>, which updates <c>TargetedCharacters</c> /
+/// <c>TargetedCharacter</c>, notifies the battle manager defense controls and
+/// the reaction system. Pointing the call at the pure feedback helper skips
+/// those side effects, leaving the spawned sequences and <c>PerformStandardHit</c>
+/// aimed at the previous target (wrong facing, wrong hit target and broken
+/// camera/target state).</para>
+///
+/// <para>LifeTaker keeps its <c>AcquireTargetWithHigherHealth</c> call: its
+/// target selection is part of the mechanic and the call's <c>Acquire
+/// Targets</c> side effects must stay. The <c>StartMoveToControlledBySequence</c>
+/// distances are also left at their vanilla values — the authored attack
+/// sequences and cameras expect Simon at those stand-off distances; pushing
+/// him farther back in phase 2+ made the camera clip through the arena.</para>
+///
+/// <para>Both phase and Star Simon inherit this blueprint, so the fix applies
+/// to all variants.</para>
 /// </summary>
 public static class SimonFacingKit
 {
     public const string BpStem = "BP_EnemyBattle_Simon";
     public const string BpRelDir =
         "Sandfall/Content/Characters/Enemies/HumanEnnemies/Simon";
-
-    /// <summary>Extra units added to every <c>StartMoveToControlledBySequence</c>
-    /// distance. Vanilla stops 200–550 units from the target; the five-member
-    /// formation needs more room, but not so much that the authored attack
-    /// sequences stop meeting the party.</summary>
-    public const double DistanceBonus = 150;
-
-    /// <summary>Upper bound after the bonus. Skill 7 already uses 550; capping
-    /// at 650 keeps the spread tight enough for the melee sequences.</summary>
-    public const double MaxDistance = 650;
 
     public static int Apply(string modDir, Action<string>? log = null)
     {
@@ -59,122 +58,109 @@ public static class SimonFacingKit
             ? new UAsset(dest, EngineVersion.VER_UE5_4, map)
             : new UAsset(dest, EngineVersion.VER_UE5_4);
 
-        int centred = 0, moved = 0, skipped = 0;
-        var touched = new List<FunctionExport>();
+        int centred = 0, skipped = 0;
+        var middleName = FName.FromString(asset, "AcquireTargetMiddleHero");
+        var touched = new List<(FunctionExport Fn, List<uint> OldStarts)>();
         foreach (var fn in asset.Exports.OfType<FunctionExport>())
         {
             if (fn.ScriptBytecode is null) continue;
 
-            var middleName = FindExistingMiddleHeroName(fn)
-                ?? FName.FromString(asset, "GetMiddleHeroForFeedback");
+            var oldStarts = PartyFiveKit.StatementStarts(asset, fn.ScriptBytecode);
             bool changed = false;
 
             MayhemFixKit.Walk(fn.ScriptBytecode, e =>
             {
                 if (e is not EX_VirtualFunction call) return;
-                var name = call.VirtualFunctionName.ToString();
+                if (call.VirtualFunctionName.ToString() != "AcquireTargetRandomHero") return;
 
-                // The random and highest-health picks both feed the same
-                // one-object out local used by StartMoveTo / TargetCharacters.
-                if (name is "AcquireTargetRandomHero" or "AcquireTargetWithHigherHealth")
+                // One Out param, same as AcquireTargetRandomHero. The middle
+                // helper also takes a leading bool (fall back to a random alive
+                // hero when the middle spot is dead), so insert it explicitly.
+                if (call.Parameters is not { Length: 1 })
                 {
-                    call.VirtualFunctionName = middleName;
-                    centred++;
-                    changed = true;
+                    skipped++;
                     return;
                 }
 
-                if (name == "StartMoveToControlledBySequence")
+                call.VirtualFunctionName = middleName;
+                call.Parameters = new KismetExpression[]
                 {
-                    switch (IncreaseDistance(fn, call))
-                    {
-                        case > 0: moved++; changed = true; break;
-                        case < 0: skipped++; break;
-                    }
-                }
+                    new EX_True(),
+                    call.Parameters[0],
+                };
+                centred++;
+                changed = true;
             });
 
-            if (changed) touched.Add(fn);
+            if (changed) touched.Add((fn, oldStarts));
         }
 
-        if (centred == 0 && moved == 0)
+        if (centred == 0)
         {
-            log?.Invoke($"[simon-facing] {BpStem}: no vanilla target/move calls found; skipped");
+            log?.Invoke($"[simon-facing] {BpStem}: no vanilla random-target calls found; skipped");
             return 0;
         }
 
-        // Name and constant edits keep every expression the same size, but
-        // recalc the context skip table for the functions we rewrote so a later
-        // UAssetAPI serialisation can never carry a stale relative offset.
-        foreach (var fn in touched)
+        foreach (var (fn, oldStarts) in touched)
+        {
+            // Adding the bool parameter changes the call statement size, so
+            // every flow offset (including LatentActionInfo skip offsets) and
+            // every event-thunk ubergraph entry after it must be remapped
+            // before the asset is serialized.
+            PartyFiveKit.RemapFlowOffsets(asset, fn, oldStarts);
+            RemapThunkEntries(asset, fn, oldStarts);
             MayhemFixKit.RecalcContextSkips(asset, fn);
+            PartyFiveKit.VerifyJumps(asset, fn);
+        }
         asset.Write(dest);
 
-        var detail = $"{centred} target call(s) centred, {moved} move distance(s) +{DistanceBonus:0}";
-        if (skipped > 0) detail += $", {skipped} distance(s) left vanilla (unknown shape)";
+        var detail = $"{centred} target call(s) centred";
+        if (skipped > 0) detail += $", {skipped} call(s) left vanilla (unknown shape)";
         log?.Invoke($"[simon-facing] {BpStem}: {detail}");
-        return centred + moved;
+        return centred;
     }
 
-    /// <summary>Reuse the FName already used by Skill 7 so the name map does
-    /// not gain a second spelling of the same function.</summary>
-    private static FName? FindExistingMiddleHeroName(FunctionExport fn)
+    /// <summary>Update the event thunks in sibling functions that carry an
+    /// absolute ubergraph entry-point IntConst, after <paramref name="uber"/>
+    /// has been resized.</summary>
+    private static void RemapThunkEntries(UAsset asset, FunctionExport uber, List<uint> oldStarts)
     {
-        FName? found = null;
-        MayhemFixKit.Walk(fn.ScriptBytecode!, e =>
+        var curStarts = PartyFiveKit.StatementStarts(asset, uber.ScriptBytecode!);
+        var startSet = new HashSet<uint>(curStarts);
+        uint Map(uint target)
         {
-            if (found is null
-                && e is EX_VirtualFunction vf
-                && vf.VirtualFunctionName.ToString() == "GetMiddleHeroForFeedback")
-                found = vf.VirtualFunctionName;
-        });
-        return found;
-    }
-
-    /// <summary>
-    /// +<see cref="DistanceBonus"/> on parameter 1 of StartMoveTo. The value is
-    /// either a literal DoubleConst or the phase-dependent SelectFloat local
-    /// (500 for phase &gt;= 2, 300 otherwise). Returns 1 when changed, -1 when
-    /// the shape is unknown (left untouched, logged), 0 when already capped.
-    /// </summary>
-    private static int IncreaseDistance(FunctionExport fn, EX_VirtualFunction call)
-    {
-        if (call.Parameters is not { Length: 2 }) return -1;
-
-        if (call.Parameters[1] is EX_DoubleConst dc)
-        {
-            var next = Math.Min(dc.Value + DistanceBonus, MaxDistance);
-            if (next <= dc.Value) return 0;
-            dc.Value = next;
-            return 1;
+            int idx = 0;
+            for (int i = 0; i < oldStarts.Count; i++)
+            {
+                if (oldStarts[i] <= target) idx = i;
+                else break;
+            }
+            idx = Math.Min(idx, curStarts.Count - 1);
+            return curStarts[idx] + (target - oldStarts[idx]);
         }
 
-        if (call.Parameters[1] is not EX_LocalVariable lv) return -1;
-        var localName = PartyFiveKit.FieldName(lv.Variable);
-        if (string.IsNullOrEmpty(localName)) return -1;
-
-        // Find Let <localName> = SelectFloat(high, low, condition) in the same
-        // function and raise BOTH constants, preserving the phase switch.
-        EX_Let? holder = null;
-        MayhemFixKit.Walk(fn.ScriptBytecode!, e =>
+        int uberExportIndex = asset.Exports.IndexOf(uber) + 1;
+        foreach (var fn in asset.Exports.OfType<FunctionExport>())
         {
-            if (holder is not null) return;
-            if (e is EX_Let let
-                && let.Variable is EX_LocalVariable target
-                && PartyFiveKit.FieldName(target.Variable) == localName)
-                holder = let;
-        });
-        if (holder?.Expression is not EX_CallMath cm
-            || cm.Parameters is not { Length: 3 })
-            return -1;
-
-        int changed = 0;
-        foreach (var p in cm.Parameters.Take(2))
-        {
-            if (p is not EX_DoubleConst d) continue;
-            var next = Math.Min(d.Value + DistanceBonus, MaxDistance);
-            if (next > d.Value) { d.Value = next; changed++; }
+            if (ReferenceEquals(fn, uber) || fn.ScriptBytecode is null) continue;
+            foreach (var st in fn.ScriptBytecode)
+            {
+                if (st is not EX_LocalFinalFunction lf
+                    || lf.StackNode is null
+                    || !lf.StackNode.IsExport()
+                    || lf.StackNode.Index != uberExportIndex
+                    || lf.Parameters is not { Length: 1 } ps
+                    || ps[0] is not EX_IntConst ic)
+                    continue;
+                if (ic.Value < 0 || !oldStarts.Contains((uint)ic.Value))
+                    throw new InvalidDataException(
+                        $"{fn.ObjectName}: unexpected ubergraph entry {ic.Value}");
+                uint mapped = Map((uint)ic.Value);
+                if (!startSet.Contains(mapped))
+                    throw new InvalidDataException(
+                        $"{fn.ObjectName}: remapped ubergraph entry {mapped} is not a statement start");
+                ic.Value = (int)mapped;
+            }
         }
-        return changed > 0 ? 1 : 0;
     }
 }

@@ -1029,6 +1029,8 @@ public class SaveEditorViewModel : ViewModelBase
                     ?? PictosCreateKit.Powers.FirstOrDefault(p => p.Id == spec.Id)?.Description
                     ?? PictosMagnitudeKit.Variants.FirstOrDefault(p => p.Id == spec.Id)?.Description
                     ?? PictosCreateKit.HitBurn.FirstOrDefault(p => p.Id == spec.Id)?.Description
+                    ?? (spec.Id == UnluckyMarkKit.Id ? UnluckyMarkKit.Description : null)
+                    ?? Pictos15Registry.AllSpecs.FirstOrDefault(x => x.Id == spec.Id)?.Description
                     ?? "",
             });
         }
@@ -1097,6 +1099,8 @@ public class SaveEditorViewModel : ViewModelBase
         foreach (var s in PictosMagnitudeKit.Variants) set.Add(s.Id);
         foreach (var (id, _) in BombPictosKit.CreatedPictos) set.Add(id);
         foreach (var (id, _) in ReviveDebuffKit.CreatedPictos) set.Add(id);
+        foreach (var (id, _) in UnluckyMarkKit.CreatedPictos) set.Add(id);
+        foreach (var (id, _) in Pictos15Registry.CreatedPictos) set.Add(id);
         // Always-on unique reward pictos (dialogue / pinned fights). They are
         // valid packed content, so never flag a save that owns one as retired.
         set.Add(SpecialPictosKit.AliciaId);
@@ -1132,7 +1136,9 @@ public class SaveEditorViewModel : ViewModelBase
         var hitBurnOn = PictosCreateKit.FindAsset(modDir, "BP_LU_BurnOnHit1.uasset") is not null;
         var bombOn = BombPictosKit.IsStaged(modDir);
         var reviveOn = ReviveDebuffKit.IsStaged(modDir);
-        if (!painterOn && !affinityOn && !magnitudeOn && !hitBurnOn && !bombOn && !reviveOn) yield break;
+        var unluckyOn = UnluckyMarkKit.IsStaged(modDir);
+        var batch15On = Pictos15Registry.IsStaged(modDir);
+        if (!painterOn && !affinityOn && !magnitudeOn && !hitBurnOn && !bombOn && !reviveOn && !unluckyOn && !batch15On) yield break;
         foreach (var s in PictosCreateKit.PainterConversions)
             if (painterOn)
                 yield return (new PictosConversionSpec(s.Id, s.DisplayName), "created-painter");
@@ -1151,6 +1157,12 @@ public class SaveEditorViewModel : ViewModelBase
         foreach (var (id, display) in ReviveDebuffKit.CreatedPictos)
             if (reviveOn)
                 yield return (new PictosConversionSpec(id, display), "created-revive");
+        foreach (var (id, display) in UnluckyMarkKit.CreatedPictos)
+            if (unluckyOn)
+                yield return (new PictosConversionSpec(id, display), "created-unlucky");
+        foreach (var (id, display) in Pictos15Registry.CreatedPictos)
+            if (batch15On)
+                yield return (new PictosConversionSpec(id, display), "created-1.5");
     }
 
 

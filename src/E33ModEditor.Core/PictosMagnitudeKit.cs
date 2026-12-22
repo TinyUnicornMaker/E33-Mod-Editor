@@ -82,6 +82,16 @@ public static class PictosMagnitudeKit
             new[] { "BP_BattleBuff_Speed" },
             new[] { "/Game/Gameplay/Buffs/ParentClasses/BP_BattleBuff_Speed" },
             "Blight", "Self apply Blight on battle start."),
+        StatusSwap("AutoDizzy", "Auto Dizzy", "AutoCurse",
+            "DA_GearPictos_AutoCurse", "BP_LU_AutoRush",
+            new[] { "BP_BattleBuff_Speed" },
+            new[] { "/Game/Gameplay/Buffs/ParentClasses/BP_BattleBuff_Speed" },
+            "Dizzy", "Self apply Dizzy on battle start."),
+        StatusSwap("AutoExhaust", "Auto Exhaust", "AutoCurse",
+            "DA_GearPictos_AutoCurse", "BP_LU_AutoRush",
+            new[] { "BP_BattleBuff_Speed" },
+            new[] { "/Game/Gameplay/Buffs/ParentClasses/BP_BattleBuff_Speed" },
+            "Exhaust", "Self apply Exhaust on battle start."),
         StatusSwap("SosCurse", "SOS Curse", "SosPower",
             "DA_GearPictos_SosPower", "BP_LU_SosPower",
             new[] { "BP_BattleBuff_Powerful_125" },
@@ -355,6 +365,7 @@ public static class PictosMagnitudeKit
         ["SoloFighter2"] = 6, ["SoloFighter3"] = 11,
         ["Teamwork2"] = 10, ["Teamwork3"] = 15,
         ["AutoCurse"] = 10, ["AutoBerserk"] = 10, ["AutoBlight"] = 10,
+        ["AutoDizzy"] = 10, ["AutoExhaust"] = 10,
         ["OverPowered"] = 33,
         ["Breaker"] = 10, ["BreakDamage2"] = 20, ["BreakDamage3"] = 30,
         ["DeadEnergyII"] = 7,
@@ -802,6 +813,9 @@ public static class PictosMagnitudeKit
         // Rupture Shot → Act 3 Lumière Création (L_Creation).
         if (PictosCreateKit.FindAsset(modDir, "BP_LU_" + SpecialPictosKit.RuptureId + ".uasset") is not null)
             pins.Add((SpecialPictosKit.RuptureId, SpecialPictosKit.RuptureEnemy));
+        // 1.5 Overcharged Shots → first story Lampmaster (SC_LampMaster), only when staged.
+        if (PictosCreateKit.FindAsset(modDir, "BP_LU_" + Picto15Batch10Kit.OverchargedShotsId + ".uasset") is not null)
+            pins.Add((Picto15Batch10Kit.OverchargedShotsId, Picto15Batch10Kit.OverchargedShotsEnemy));
         var exclusive = new HashSet<string>(pins.Select(p => p.Item), StringComparer.OrdinalIgnoreCase);
         var byEnemy = pins.ToDictionary(p => p.Enemy, p => p.Item, StringComparer.OrdinalIgnoreCase);
 
@@ -1045,22 +1059,17 @@ public static class PictosMagnitudeKit
     /// <summary>
     /// Ranked weapons whose vanilla item identity is family-level
     /// (HardcodedName/DefinitionID carry the bare family while the row id is
-    /// rank-suffixed). Merchants render these as "?" even with valid names,
-    /// prices and pictos references, so shops must never stock them. Chests,
-    /// drops and boss guarantees reference them through
-    /// <see cref="LootReferenceFor"/> (the bare family name), which is what
-    /// vanilla loot does and what actually resolves and grants in game.
+    /// rank-suffixed). The staged game tables resolve them only through their
+    /// complete alias rows (see <see cref="WeaponFamilyIdentityKit.FieldLootId"/>).
     /// </summary>
     internal static bool IsQuirkedRankedWeapon(string id) => RankedWeaponRank.ContainsKey(id);
 
     /// <summary>
-    /// Loot reference for an item id: ranked weapons are renamed to their bare
-    /// family (Reachum_2 → Reachum). Vanilla loot always names a weapon by its
-    /// family — the rank-suffixed rows carry family-level
-    /// <c>Item_HardcodedName</c> and a <c>Pictos_Data</c> reference that does
-    /// not survive packing, so a suffixed loot entry renders "?" in the loot
-    /// popup and never lands in inventory. VD DLC rows are normalized to
-    /// rank-specific identities before packing, so they pass through.
+    /// Legacy loot-identity helper for ranked weapons (Reachum_2 → Reachum).
+    /// Randomizer field drops now route family weapons through
+    /// <see cref="WeaponFamilyIdentityKit.FieldLootId"/> instead: the bare
+    /// family name has no item row, so a bare reference never resolves in game.
+    /// Kept for callers/tests that still inspect the old mapping.
     /// </summary>
     internal static string LootReferenceFor(string id) =>
         RankedWeaponRank.TryGetValue(id, out var rank)
@@ -1385,6 +1394,8 @@ public static class PictosMagnitudeKit
             ["Curse"] = ("BP_BattleBuff_Cursed", "/Game/Gameplay/Buffs/GenericBuff/BP_BattleBuff_Cursed"),
             ["Berserk"] = ("BP_BattleBuff_Berserk", "/Game/Gameplay/Buffs/GenericBuff/BP_BattleBuff_Berserk"),
             ["Blight"] = ("BP_BattleBuff_Blight", "/Game/Gameplay/Buffs/GenericBuff/BP_BattleBuff_Blight"),
+            ["Dizzy"] = ("BP_BattleBuff_Dizzy", "/Game/Gameplay/Buffs/GenericBuff/BP_BattleBuff_Dizzy"),
+            ["Exhaust"] = ("BP_BattleBuff_Exhaust", "/Game/Gameplay/Buffs/GenericBuff/BP_BattleBuff_Exhaust"),
         };
 
     private static (string Cls, string Path) StatusTarget(string statusWord) =>

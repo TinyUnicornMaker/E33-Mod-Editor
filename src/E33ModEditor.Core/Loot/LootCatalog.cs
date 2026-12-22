@@ -530,6 +530,7 @@ public sealed class LootCatalog
 
     public ItemInfo Describe(string code)
     {
+        code = WeaponFamilyIdentityKit.CanonicalId(code);
         if (Items.TryGetValue(code, out var i)) return i;
         return new ItemInfo
         {
@@ -542,6 +543,7 @@ public sealed class LootCatalog
     public string TypeOf(string code)
     {
         if (string.IsNullOrEmpty(code)) return "";
+        code = WeaponFamilyIdentityKit.CanonicalId(code);
         foreach (var (cat, ids) in Categories)
         {
             if (ids.Contains(code))
@@ -564,6 +566,7 @@ public sealed class LootCatalog
     public bool IsProtected(string code)
     {
         if (string.IsNullOrEmpty(code)) return false;
+        code = WeaponFamilyIdentityKit.CanonicalId(code);
         if (ProtectedItems.Contains(code)) return true;
         return TypeOf(code) is "Key Item" or "Music Record" or "Journal"
             or "Skill Unlock" or "Merchant Unlock" or "Lovely Foot" or "Cosmetic";
@@ -617,12 +620,17 @@ public sealed class LootCatalog
             if (string.IsNullOrEmpty(id)) continue;
             if (!Items.ContainsKey(id))
             {
+                var column = ItemTiers.FindColumn("Pictos", id);
+                var tier = column is not null && column.StartsWith("Tier", StringComparison.Ordinal)
+                           && int.TryParse(column[4..], out var parsed)
+                    ? parsed
+                    : 2;
                 Items[id] = new ItemInfo
                 {
                     CodeName = id,
                     DisplayName = display,
                     Type = "Pictos",
-                    PictosTier = 2,
+                    PictosTier = tier,
                 };
             }
         }
@@ -737,6 +745,7 @@ public sealed class LootCatalog
         set.Add(SpecialPictosKit.SuperSonicId);
         set.Add(SpecialPictosKit.RuptureId);
         set.Add(SpecialPictosKit.UnoPunchoId);
+        set.Add(Picto15Batch10Kit.OverchargedShotsId);
         foreach (var kv in Items)
         {
             if (kv.Value.Type is "Key" or "Key Item") set.Add(kv.Key);

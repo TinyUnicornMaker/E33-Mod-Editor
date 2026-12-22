@@ -17,13 +17,13 @@ namespace E33ModEditor.Core;
 /// descriptions. Gated by Skill Overhaul "Character.Monoco". No graph
 /// UnlockCost writes (feet / gradient items unlock skills).
 ///
-/// Damage: base total = 0.75 × Clamp(AP), split across hits. Matching mask
+/// Damage: base total = 0.33 × Clamp(AP), split across hits. Matching mask
 /// (and Almighty-as-wildcard) applies OverchargeDamageMultiplier = 3.
 /// Skills whose preferred mask is Almighty itself use ×5 so they sit
 /// above curve when upgraded. Duallist's extra BonusDamageIfCorrectMask
 /// is flattened to 1 so it does not stack on top of that ×5.
 ///
-/// Gradients are charge costs on DA APCost, not the 0.75× curve:
+/// Gradients are charge costs on DA APCost, not the 0.33× curve:
 /// Mighty Strike 3 / ×30, Sanctuary 5 / 5 shields + Greater Shell 5t,
 /// Break Point 8 / ×80.
 /// </summary>
@@ -33,7 +33,7 @@ public static class MonocoSkillsKit
     public const string StringTable = "ST_MainCharacters_Skills";
 
     public static double Clamp(double ap) => SkillOverhaulKit.Clamp(ap);
-    public static double BaseTotal(double ap) => 0.75 * Clamp(ap);
+    public static double BaseTotal(double ap) => 0.33 * Clamp(ap);
     public static double PerHit(double ap, int hits) => hits <= 0 ? 0 : BaseTotal(ap) / hits;
     /// <summary>Correct-mask multiplier. Almighty-preferred skills are ×5 (above curve); all others ×3.</summary>
     public static double MaskMult(string maskId) =>

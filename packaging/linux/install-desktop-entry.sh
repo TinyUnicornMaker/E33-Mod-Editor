@@ -5,7 +5,7 @@ app_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 binary="$app_dir/ExpeditionInfinity"
 # Published artifacts are named ExpeditionInfinity-<version>; accept either
 # the stable runtime copy or the newest versioned download. Version-aware sort
-# matters when more than one build sits in the folder (1.4.10 > 1.4.8).
+# matters when more than one build sits in the folder (1.5.0 > 1.4.10 > 1.4.8).
 if [[ ! -x "$binary" ]]; then
   candidates=()
   for candidate in "$app_dir"/ExpeditionInfinity-*; do

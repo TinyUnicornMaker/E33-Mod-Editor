@@ -28,7 +28,7 @@ internal static class RandomizerPanels
             Bullet("Chests: keys, journals, records, chroma, Colour of Lumina, Recoats and shards stay vanilla. Pictos/weapon chests roll 1 / 2 / 3 gear items (default 70 / 25 / 5). Exploration catalyst tables become a Chroma Catalyst of that chest’s tier (T1–T5). T1–T4 chests also get 9 Healing / Energy / Revive tints of each type and 2 of each Shape (Health, Energy, Life), spread evenly. The 21 Paint Cages are their own toggle and always roll one tier-appropriate pictos or weapon."),
             Bullet("Enemy drops: regular 10% pictos, elite 66%, boss / alpha 1 pictos + 1 weapon + a catalyst of that enemy’s tier, superboss 2 + 2 + matching catalyst, petank 50 lumina (chromatic Petank 1000). Overworld (WM_) fights always drop one pictos or one weapon. Non-boss field drops also roll the two catalyst tiers below their own: x1 one tier down at 50% and x1 two tiers down at 30%. Protected key/quest rows stay."),
             Bullet("Merchants stock lumina, recoat and catalysts up to the shop tier — the shop’s own catalyst at x33 and every lower catalyst at x999 bulk stock — plus 4 pictos / weapons from that tier. T5 shops never sell an L5 catalyst. Protected shop rows stay."),
-            Bullet("Created pictos and weapon effects only appear if you placed them on T1–T5 in the Tier Editor. Unplaced and Do Not Use never roll. Encounter tables are never changed unless Battle groups is enabled. Infinite only drops from Act 3 Lumière Renoir (Curator). Ultima Power (Painted Power) only drops from Act 2 Monolith Renoir, just before the Paintress."),
+            Bullet("Created pictos and weapon effects only appear if you placed them on T1–T5 in the Tier Editor. Unplaced and Do Not Use never roll. Eligible Nevron encounters re-roll on every battle start by default (16 tier-capped rosters per encounter); fixed-roster Battle groups is the separate opt-in mode. Infinite only drops from Act 3 Lumière Renoir (Curator). Ultima Power (Painted Power) only drops from Act 2 Monolith Renoir, just before the Paintress."),
             Bullet("Weapon passives: T1 weapons get 1 effect (Lvl 4), T2 get 2 (Lvl 4 + 10), T3+ get Lvl 4 / 10 / 20. Effect tier is weighted by the weapon's item tier, then a random effect allowed for that character and not already on that weapon. Stain-echo is one per weapon. Extra fill is 0 / 0 / 20 / 40 / 60% by weapon tier. Gustave never rolls AutoDeath and may take any generic T1–T3 effect."),
             Bullet("Monster stats: bosses get a fixed HP scale by their level band (T1 ×1.5, T2 ×2.5, T3 ×5, T4 ×10, T5 ×21). Enemy Physical/MagicalAttack first takes the attack × base pre-treatment (default ×2), then rolls the band below. Every other EnemyScaling field (except Experience and Chroma) rolls independently in T1 0.95–1.05 / T2 1–1.15 / T3 1.1–1.25 / T4 1.2–1.5 / T5 1.5–1.8. Non-boss HP uses that band too."),
             Bullet("Story HP/XP/chroma (same factor, instead of the boss HP band): Old Lumière Painted Renoir ×21, Monolith Painted Renoir ×12, The Paintress pinned at 33,333,333 HP with XP/Chroma following the same factor, Creation and Act 3 Renoir ×100. Creation and Act 3 Renoir also skip the band: attack ×3, every other combat stat ×5. Painted Renoir deals triple damage and The Paintress double damage (attack ×3 / ×2 on top of their band)."),
@@ -66,8 +66,9 @@ internal static class RandomizerPanels
         parts.Add(PictosEditorPanels.Head("Battle groups (experimental)"));
         parts.Add(PictosEditorPanels.Note(
             "Adds enemies to regular encounter rosters and patches the battle assets so spots 4–8 " +
-            "spawn, sort and show on field. Bosses, alphas, tutorial/scripted fights and broken rows " +
-            "are left alone. The battle-map overhaul (5-member party, formation) is composed with this."));
+            "spawn, sort and show on field. Tier caps: T1 3, T2 4, T3 5, T4 6, T5 7 enemies. " +
+            "Bosses, alphas, tutorial/scripted fights and broken rows are left alone. " +
+            "The battle-map overhaul (5-member party, formation) is composed with this."));
         parts.Add(Toggle("Randomize battle groups (more than three enemies)", r.BattleGroups, v => r.BattleGroups = v));
         parts.Add(IntBox("Max enemies per battle", r.MaxEnemiesPerBattle, 1, BattleGroupKit.FieldCapacity, v => { r.MaxEnemiesPerBattle = v; r.Persist?.Invoke(); }));
         parts.Add(NumBox("Chance to add enemies %", r.ExtraEnemiesChance, v => { r.ExtraEnemiesChance = v; r.Persist?.Invoke(); }));
@@ -76,13 +77,13 @@ internal static class RandomizerPanels
 
         parts.Add(PictosEditorPanels.Head("Random battle every time (experimental)"));
         parts.Add(PictosEditorPanels.Note(
-            "Pre-generates several variant encounter rows and appends them to each world enemy's " +
-            "native PossibleEncounters list. The world-enemy base is patched to re-roll that list on " +
-            "every battle start, so attacking the same overworld enemy can produce a different group " +
-            "each time. This stages the world-enemy Blueprints and is independent of the fixed-roster " +
-            "Battle groups option above."));
+            "Gives every eligible encounter 16 possible rosters (the rewritten base row + 15 " +
+            "variants) with tier-capped sizes (T1 1–3 … T5 1–7), equal odds for every possible " +
+            "size, and the overworld's representing Nevron always present. Variant handles are " +
+            "appended to each world enemy's native PossibleEncounters list and the world-enemy " +
+            "base re-rolls that list on every battle start. This stages the world-enemy Blueprints " +
+            "and is independent of the fixed-roster Battle groups option above."));
         parts.Add(Toggle("Re-roll the encounter on every battle start", r.RandomBattles, v => r.RandomBattles = v));
-        parts.Add(IntBox("Variant rosters per encounter", r.BattleVariants, 1, 8, v => { r.BattleVariants = v; r.Persist?.Invoke(); }));
 
         parts.Add(PictosEditorPanels.Head("Stat bands (T1–T5)"));
         parts.Add(PictosEditorPanels.Note("Independent uniform rolls over vanilla. Boss HP uses the boss factor instead of the HP band. Experience and chroma are never scaled."));

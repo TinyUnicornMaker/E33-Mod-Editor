@@ -110,6 +110,8 @@ public sealed class LootViewModel : ViewModelBase
                 .Concat(PictosMagnitudeKit.Variants.Select(p => (p.Id, p.DisplayName)))
                 .Concat(BombPictosKit.CreatedPictos)
                 .Concat(ReviveDebuffKit.CreatedPictos)
+                .Concat(UnluckyMarkKit.CreatedPictos)
+                .Concat(Pictos15Registry.CreatedPictos)
                 .Concat(PictosCreateKit.HitBurn.Select(p => (p.Id, p.DisplayName))));
         Catalog.Rebuild(chests, enemies, merchants);
         ItemChoices = Catalog.Items.Values
@@ -257,7 +259,7 @@ public sealed class RandomizerViewModel : ViewModelBase
     public int BattleVariants
     {
         get => Settings.BattleVariants;
-        set { Settings.BattleVariants = Math.Clamp(value, 1, 8); Raise(); Persist?.Invoke(); }
+        set { Settings.BattleVariants = Math.Clamp(value, 1, BattleGroupKit.ExtraVariantCount); Raise(); Persist?.Invoke(); }
     }
 
     /// <summary>Optional encounter-id prefix for the test area (GO_ = Flying Waters).</summary>
@@ -296,6 +298,11 @@ public sealed class RandomizerViewModel : ViewModelBase
         ["BossHp"] = new JArray(Settings.BossHp),
         ["AttackLo"] = new JArray(Settings.AttackLo),
         ["AttackHi"] = new JArray(Settings.AttackHi),
+        ["BossSpeed"] = Settings.BossSpeed,
+        ["BossAttackCurveRate"] = Settings.BossAttackCurveRate,
+        ["BossSpeedCurveRate"] = Settings.BossSpeedCurveRate,
+        ["BossDefenseCurveRate"] = Settings.BossDefenseCurveRate,
+        ["ExtremeBossDefense"] = Settings.ExtremeBossDefense,
         ["RegularPictosChance"] = Settings.RegularPictosChance,
         ["ElitePictosChance"] = Settings.ElitePictosChance,
         ["T5PerfectCatalystChance"] = Settings.T5PerfectCatalystChance,
@@ -321,17 +328,25 @@ public sealed class RandomizerViewModel : ViewModelBase
         Settings.MonsterStats = o.Value<bool?>("MonsterStats") ?? true;
         Settings.WeaponStats = o.Value<bool?>("WeaponStats") ?? true;
         Settings.BattleGroups = o.Value<bool?>("BattleGroups") ?? false;
-        Settings.MaxEnemiesPerBattle = Math.Clamp(o.Value<int?>("MaxEnemiesPerBattle") ?? 5, 1, BattleGroupKit.FieldCapacity);
+        Settings.MaxEnemiesPerBattle = Math.Clamp(o.Value<int?>("MaxEnemiesPerBattle") ?? 7, 1, BattleGroupKit.FieldCapacity);
         Settings.ExtraEnemiesChance = Math.Clamp(o.Value<double?>("ExtraEnemiesChance") ?? 50, 0, 100);
         Settings.ShuffleBattleRosters = o.Value<bool?>("ShuffleBattleRosters") ?? true;
-        Settings.RandomBattles = o.Value<bool?>("RandomBattles") ?? false;
-        Settings.BattleVariants = Math.Clamp(o.Value<int?>("BattleVariants") ?? 3, 1, 8);
+        Settings.RandomBattles = o.Value<bool?>("RandomBattles") ?? true;
+        Settings.BattleVariants = Math.Clamp(o.Value<int?>("BattleVariants") ?? BattleGroupKit.ExtraVariantCount, 1, BattleGroupKit.ExtraVariantCount);
         Settings.BattleGroupsAreaPrefix = (o.Value<string>("BattleGroupsAreaPrefix") ?? "").Trim();
         Settings.StatLo = Doubles(o["StatLo"], E33ModEditor.Core.Loot.RandomizerKit.DefaultStatLo);
         Settings.StatHi = Doubles(o["StatHi"], E33ModEditor.Core.Loot.RandomizerKit.DefaultStatHi);
         Settings.BossHp = Doubles(o["BossHp"], E33ModEditor.Core.Loot.RandomizerKit.DefaultBossHp);
         Settings.AttackLo = Doubles(o["AttackLo"], E33ModEditor.Core.Loot.RandomizerKit.DefaultAttackLo);
         Settings.AttackHi = Doubles(o["AttackHi"], E33ModEditor.Core.Loot.RandomizerKit.DefaultAttackHi);
+        Settings.BossSpeed = Math.Clamp(o.Value<double?>("BossSpeed") ?? RandomizerKit.DefaultBossSpeed, 0, 10);
+        Settings.BossAttackCurveRate = RandomizerKit.ClampBossCurveRate(
+            o.Value<double?>("BossAttackCurveRate") ?? RandomizerKit.DefaultBossAttackCurveRate);
+        Settings.BossSpeedCurveRate = RandomizerKit.ClampBossCurveRate(
+            o.Value<double?>("BossSpeedCurveRate") ?? RandomizerKit.DefaultBossSpeedCurveRate);
+        Settings.BossDefenseCurveRate = RandomizerKit.ClampBossCurveRate(
+            o.Value<double?>("BossDefenseCurveRate") ?? RandomizerKit.DefaultBossDefenseCurveRate);
+        Settings.ExtremeBossDefense = o.Value<bool?>("ExtremeBossDefense") ?? false;
         Settings.RegularPictosChance = o.Value<double?>("RegularPictosChance") ?? 10;
         Settings.ElitePictosChance = o.Value<double?>("ElitePictosChance") ?? 66;
         Settings.T5PerfectCatalystChance = o.Value<double?>("T5PerfectCatalystChance") ?? 3.125;
@@ -444,6 +459,8 @@ public sealed class TierEditorViewModel : ViewModelBase
                 .Concat(PictosMagnitudeKit.Variants.Select(p => (p.Id, p.DisplayName)))
                 .Concat(BombPictosKit.CreatedPictos)
                 .Concat(ReviveDebuffKit.CreatedPictos)
+                .Concat(UnluckyMarkKit.CreatedPictos)
+                .Concat(Pictos15Registry.CreatedPictos)
                 .Concat(PictosCreateKit.HitBurn.Select(p => (p.Id, p.DisplayName))));
         Refresh();
     }
@@ -571,6 +588,8 @@ public sealed class TierEditorViewModel : ViewModelBase
         foreach (var s in PictosCreateKit.Powers) ids.Add(s.Id);
         foreach (var s in PictosCreateKit.HitBurn) ids.Add(s.Id);
         foreach (var s in PictosMagnitudeKit.Variants) ids.Add(s.Id);
+        foreach (var (id, _) in UnluckyMarkKit.CreatedPictos) ids.Add(id);
+        foreach (var (id, _) in Pictos15Registry.CreatedPictos) ids.Add(id);
         return ids;
     }
 
@@ -644,6 +663,11 @@ public sealed class TierEditorViewModel : ViewModelBase
             if (string.Equals(p.Id, id, StringComparison.OrdinalIgnoreCase)) return p.Description;
         foreach (var p in PictosCreateKit.Powers)
             if (string.Equals(p.Id, id, StringComparison.OrdinalIgnoreCase)) return p.Description;
+        if (string.Equals(UnluckyMarkKit.Id, id, StringComparison.OrdinalIgnoreCase))
+            return UnluckyMarkKit.Description;
+        var s15 = Pictos15Registry.AllSpecs.FirstOrDefault(x =>
+            string.Equals(x.Id, id, StringComparison.OrdinalIgnoreCase));
+        if (s15 is not null) return s15.Description;
         return "";
     }
 }

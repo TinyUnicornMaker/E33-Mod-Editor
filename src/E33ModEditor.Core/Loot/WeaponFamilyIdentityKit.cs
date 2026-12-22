@@ -4,11 +4,13 @@ using UAssetAPI.UnrealTypes;
 namespace E33ModEditor.Core.Loot;
 
 /// <summary>
-/// Ranked/VD family rows use family-level item identities that the merchant UI
-/// cannot resolve. The reliable shop path is a normal, row-id item/definition
-/// alias that keeps the display/DA but has none of the family identity.
-/// Aliases are shop-only: they are created after the weapon-stat pass and are
-/// not added to the randomizer tier lists.
+/// Ranked/VD family rows use family-level item identities that the game's
+/// lookup chain cannot resolve (row id, Item_HardcodedName and DefinitionID
+/// disagree, and the bare family name has no row). The reliable path is a
+/// normal, row-id item/definition alias that keeps the display/DA but has none
+/// of the family identity. The same alias rows are used by merchant stock and
+/// by randomized field loot (chests, enemy/boss drops), and are created after
+/// the weapon-stat pass so they inherit randomized definitions.
 /// </summary>
 public static class WeaponFamilyIdentityKit
 {
@@ -28,10 +30,28 @@ public static class WeaponFamilyIdentityKit
     public static string AliasFor(string id) =>
         IsFamilyWeaponId(id) ? id + AliasSuffix : id;
 
-    /// <summary>True for the shop-only row ids created by <see cref="EnsureFamilyAliases"/>.
-    /// They are not real weapons: loot, spoilers and tier pools must ignore them.</summary>
+    /// <summary>True for the alias row ids created by <see cref="EnsureFamilyAliases"/>.
+    /// Those rows are the resolvable identities used by both shops and field
+    /// loot; spoiler/save/display code maps them back to the canonical tier id.</summary>
     public static bool IsShopAlias(string id) =>
         id.EndsWith(AliasSuffix, StringComparison.Ordinal);
+
+    /// <summary>Strips the internal alias suffix back to the tier-list id.</summary>
+    public static string CanonicalId(string id) =>
+        IsShopAlias(id) ? id[..^AliasSuffix.Length] : id;
+
+    /// <summary>
+    /// Item row id written into chest/enemy/boss loot. Family weapons must use
+    /// their complete alias row: the original rank/VD rows carry family-level
+    /// identities and bare family names have no row, so the field lookup chain
+    /// otherwise fails. Non-family ids keep the legacy ranked-weapon mapping.
+    /// </summary>
+    public static string FieldLootId(string id)
+    {
+        if (IsFamilyWeaponId(id)) return AliasFor(id);
+        if (IsShopAlias(id)) return id;
+        return PictosMagnitudeKit.LootReferenceFor(id);
+    }
 
     public static int EnsureFamilyAliases(string modDir)
     {

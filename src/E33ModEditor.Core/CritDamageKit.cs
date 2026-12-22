@@ -16,13 +16,13 @@ namespace E33ModEditor.Core;
 /// row is not read by the shipped battle code, so patching it does nothing.
 ///
 /// This kit edits the constant and (optionally) the multiplier:
-/// <code>critMultiplier = (1 + CritDamageIncrease) x [ max(1, critRate/100) ] x Extra</code>
+/// <code>critMultiplier = [ (1 + CritDamageIncrease) + 0.005 x max(0, critRate - 100) ] x Extra</code>
 /// <list type="bullet">
-/// <item><c>CritDamageIncrease</c> (the "Crit damage addend", vanilla 0.5) rewrites the baked
-/// constant to <c>1 + addend</c>. Vanilla 0.5 keeps 1.5.</item>
-/// <item>crit-rate scaling wraps that base in <c>max(1, critRate/100)</c>, so 100 crit rate keeps
-/// the base and 200 doubles it. The crit rate is the same <c>GetCriticalRollToBeat()</c> the
-/// crit roll uses, and the floor stops a crit ever dealing less than the base.</item>
+/// <item><c>CritDamageIncrease</c> (the "Crit damage addend", vanilla 0.5; Expedition Infinity
+/// 0.25 = base 1.25) rewrites the baked constant to <c>1 + addend</c>. Vanilla 0.5 keeps 1.5.</item>
+/// <item>crit-rate scaling adds <c>0.005</c> per crit-rate point above 100. Below 100% the base
+/// stays flat; at 200% it adds +0.5. The crit rate is the same <c>GetCriticalRollToBeat()</c>
+/// the crit roll uses, so flat crit-chance pictos/passives count.</item>
 /// </list>
 ///
 /// Both edits live in the same function and compose: the scaling reads the (possibly new) base
@@ -38,11 +38,14 @@ public static class CritDamageKit
     /// <summary>Vanilla crit base baked into the function (DoubleConst 1.5 = 1 + 0.5).</summary>
     public const double VanillaBase = 1.5;
 
-    /// <summary>The crit stat is a percentage against a 0–100 roll.</summary>
-    public const double CritRateDivisor = 100.0;
+    /// <summary>Crit-rate percentage where linear crit-damage scaling starts.</summary>
+    public const double CritRateThreshold = 100.0;
 
-    /// <summary>Floor applied to critRate/100 so a crit never drops below the base.</summary>
-    public const double Floor = 1.0;
+    /// <summary>Extra crit-damage multiplier per crit-rate point above the threshold.</summary>
+    public const double CritRateScalingStep = 0.005;
+
+    private const string BaseLocalName = "CallFunc_MakeLiteralDouble_ReturnValue";
+    private const string CritRollLocalName = "CallFunc_GetCriticalRollToBeat_Value";
 
     public static int Apply(string modDir, float addend, bool critRateScaling)
     {
@@ -55,8 +58,8 @@ public static class CritDamageKit
 
     /// <summary>
     /// Re-opens a staged copy and asserts the requested edits survived: the base constant equals
-    /// <c>1 + addend</c>, the crit-rate floor/read are present when enabled, and every absolute
-    /// jump target still lands on a statement start.
+    /// <c>1 + addend</c>, the crit-rate formula has the expected shape when enabled, and every
+    /// absolute jump target still lands on a statement start.
     /// </summary>
     public static bool Verify(string uassetPath, float addend, bool critRateScaling)
     {
@@ -66,7 +69,8 @@ public static class CritDamageKit
         if (fn?.ScriptBytecode is null) return false;
 
         double wantBase = 1.0 + addend;
-        bool baseOk = false, readsCrit = false, fmax = false, floorOne = false;
+        bool baseOk = false;
+        EX_CallMath? targetMul = null;
         foreach (var s in fn.ScriptBytecode)
             MayhemFixKit.Walk(new[] { s }, e =>
             {
@@ -74,25 +78,70 @@ public static class CritDamageKit
                     && cm.Parameters is { Length: 1 } && cm.Parameters[0] is EX_DoubleConst d
                     && Math.Abs(d.Value - wantBase) < 1e-6)
                     baseOk = true;
-                if (e is EX_LocalVariable lv
-                    && PartyFiveKit.FieldName(lv.Variable) == "CallFunc_GetCriticalRollToBeat_Value")
-                    readsCrit = true;
-                if (e is EX_CallMath fm && ImportName(asset, fm.StackNode) == "FMax")
-                {
-                    fmax = true;
-                    if (fm.Parameters is { Length: 2 }
-                        && fm.Parameters[1] is EX_DoubleConst fd && Math.Abs(fd.Value - Floor) < 1e-9)
-                        floorOne = true;
-                }
             });
+        foreach (var s in fn.ScriptBytecode)
+        {
+            if (s is not EX_Let let) continue;
+            if (PartyFiveKit.FieldName(let.Value) != "CallFunc_Multiply_DoubleDouble_ReturnValue") continue;
+            if (let.Expression is EX_CallMath cm
+                && ImportName(asset, cm.StackNode) == "Multiply_DoubleDouble"
+                && cm.Parameters is { Length: 2 })
+            {
+                targetMul = cm;
+                break;
+            }
+        }
+        if (!baseOk || targetMul is null) return false;
 
-        if (!baseOk) return false;
-        if (critRateScaling && !(readsCrit && fmax && floorOne)) return false;
+        bool shapeOk;
+        bool critCallPresent = false;
+        if (critRateScaling)
+        {
+            shapeOk = targetMul.Parameters[0] is EX_CallMath add
+                && ImportName(asset, add.StackNode) == "Add_DoubleDouble"
+                && add.Parameters is { Length: 2 }
+                && IsLocal(add.Parameters[0], BaseLocalName)
+                && add.Parameters[1] is EX_CallMath bonus
+                && ImportName(asset, bonus.StackNode) == "Multiply_DoubleDouble"
+                && bonus.Parameters is { Length: 2 }
+                && bonus.Parameters[0] is EX_CallMath floor
+                && ImportName(asset, floor.StackNode) == "FMax"
+                && floor.Parameters is { Length: 2 }
+                && floor.Parameters[0] is EX_CallMath delta
+                && ImportName(asset, delta.StackNode) == "Subtract_DoubleDouble"
+                && delta.Parameters is { Length: 2 }
+                && IsLocal(delta.Parameters[0], CritRollLocalName)
+                && delta.Parameters[1] is EX_DoubleConst threshold
+                && Math.Abs(threshold.Value - CritRateThreshold) < 1e-9
+                && floor.Parameters[1] is EX_DoubleConst zero
+                && Math.Abs(zero.Value) < 1e-9
+                && bonus.Parameters[1] is EX_DoubleConst step
+                && Math.Abs(step.Value - CritRateScalingStep) < 1e-9;
+
+            foreach (var s in fn.ScriptBytecode)
+                MayhemFixKit.Walk(new[] { s }, e =>
+                {
+                    if (e is EX_LocalVirtualFunction vf
+                        && vf.VirtualFunctionName.ToString() == "GetCriticalRollToBeat"
+                        && vf.Parameters is { Length: 1 }
+                        && IsLocal(vf.Parameters[0], CritRollLocalName))
+                        critCallPresent = true;
+                });
+            if (!shapeOk || !critCallPresent) return false;
+        }
+        else
+        {
+            shapeOk = IsLocal(targetMul.Parameters[0], BaseLocalName);
+            if (!shapeOk) return false;
+        }
 
         try { PartyFiveKit.VerifyJumps(asset, fn); }
         catch { return false; }
         return true;
     }
+
+    private static bool IsLocal(KismetExpression? e, string localName) =>
+        e is EX_VariableBase vb && PartyFiveKit.FieldName(vb.Variable) == localName;
 
     private static int Patch(UAsset asset, float addend, bool critRateScaling)
     {
@@ -169,39 +218,48 @@ public static class CritDamageKit
             if (critCallTpl is null)
                 throw new InvalidDataException("[critdamage] GetCriticalRollToBeat call template not found");
 
-            // The FMax import isn't used in this function but exists elsewhere in the asset
-            // (ApplyDefense). Clone its CallMath so the StackNode import index is valid.
-            EX_CallMath? fmaxTpl = null;
-            foreach (var f in asset.Exports.OfType<FunctionExport>())
-                foreach (var s in f.ScriptBytecode ?? Array.Empty<KismetExpression>())
-                    MayhemFixKit.Walk(new[] { s }, e =>
-                    {
-                        if (fmaxTpl is null && e is EX_CallMath cm2
-                            && ImportName(asset, cm2.StackNode) == "FMax")
-                            fmaxTpl = cm2;
-                    });
-            if (fmaxTpl is null)
-                throw new InvalidDataException("[critdamage] FMax import not found in " + AssetName);
+            // Add/Subtract/FMax live in the asset's imports (used by other functions),
+            // so the new CallMath nodes reuse those existing import entries.
+            var addStack = RequireImport(asset, "Add_DoubleDouble");
+            var subStack = RequireImport(asset, "Subtract_DoubleDouble");
+            var fmaxStack = RequireImport(asset, "FMax");
 
-            // critRate (percent) -> factor = FMax(critRate × 0.01, 1.0)
+            // scaledBase = base + 0.005 × FMax(critRate − 100, 0)
             var critRead = (EX_LocalVariable)MayhemFixKit.CloneKismet((KismetExpression)critCallTpl.Parameters[0]);
-            var critFactor = new EX_CallMath
+            var delta = new EX_CallMath
             {
-                StackNode = mulCall.StackNode,
-                Parameters = new KismetExpression[] { critRead, new EX_DoubleConst { Value = 1.0 / CritRateDivisor } },
+                StackNode = subStack,
+                Parameters = new KismetExpression[]
+                {
+                    critRead,
+                    new EX_DoubleConst { Value = CritRateThreshold },
+                },
             };
             var floorFactor = new EX_CallMath
             {
-                StackNode = fmaxTpl.StackNode,
-                Parameters = new KismetExpression[] { critFactor, new EX_DoubleConst { Value = Floor } },
+                StackNode = fmaxStack,
+                Parameters = new KismetExpression[]
+                {
+                    delta,
+                    new EX_DoubleConst { Value = 0.0 },
+                },
             };
-            var scaledBase = new EX_CallMath
+            var scaledBonus = new EX_CallMath
             {
                 StackNode = mulCall.StackNode,
                 Parameters = new KismetExpression[]
                 {
-                    MayhemFixKit.CloneKismet(mulCall.Parameters[0]),
                     floorFactor,
+                    new EX_DoubleConst { Value = CritRateScalingStep },
+                },
+            };
+            var scaledBase = new EX_CallMath
+            {
+                StackNode = addStack,
+                Parameters = new KismetExpression[]
+                {
+                    MayhemFixKit.CloneKismet(mulCall.Parameters[0]),
+                    scaledBonus,
                 },
             };
 
@@ -228,7 +286,8 @@ public static class CritDamageKit
 
         Console.WriteLine(
             $"[critdamage] {FunctionName}: base {VanillaBase}->{wantBase}" +
-            (critRateScaling ? ", scaled by max(1, critRate/100)" : "") + $" ({edits} edit(s))");
+            (critRateScaling ? $", +{CritRateScalingStep} per crit rate above {CritRateThreshold}" : "") +
+            $" ({edits} edit(s))");
         return edits;
     }
 
@@ -245,6 +304,14 @@ public static class CritDamageKit
         if (idx is null || !idx.IsImport()) return null;
         var i = Math.Abs(idx.Index) - 1;
         return i >= 0 && i < asset.Imports.Count ? asset.Imports[i].ObjectName.ToString() : null;
+    }
+
+    private static FPackageIndex RequireImport(UAsset asset, string name)
+    {
+        for (int i = 0; i < asset.Imports.Count; i++)
+            if (asset.Imports[i].ObjectName.ToString() == name)
+                return FPackageIndex.FromImport(i);
+        throw new InvalidDataException($"[critdamage] {name} import not found in {AssetName}");
     }
 
     private static string Stage(string modDir)

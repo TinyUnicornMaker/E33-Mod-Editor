@@ -4,6 +4,7 @@ using E33ModEditor.Core.Loot;
 using E33ModEditor.Core.Packer;
 using E33Packer.App;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Newtonsoft.Json.Linq;
 
 namespace E33Packer.Tests;
 
@@ -35,7 +36,7 @@ public sealed class GeneratorPresetTests
         Assert.AreEqual(30f, tweaks.MaxForetell);
         Assert.AreEqual(5, tweaks.MaxShields);
         Assert.AreEqual(10, tweaks.MaxGradientCharges);
-        Assert.AreEqual(1.5f, tweaks.CritDamageIncrease);
+        Assert.AreEqual(0.25f, tweaks.CritDamageIncrease);
         Assert.IsTrue(tweaks.CritRateDamageScaling);
         // Burn: 0.0975 is the k=3.0 calibration for "100 stacks ≈ 3 basic
         // attacks per tick" at the burn graph's Atk 400 / Def 300 reference.
@@ -50,8 +51,115 @@ public sealed class GeneratorPresetTests
         Assert.AreEqual("instant", profile.QoL.PictoMastery);
         Assert.IsTrue(profile.Balance.BuffRegularEnemies);
         Assert.IsFalse(profile.Randomizer.BattleGroups);
-        Assert.IsFalse(profile.Randomizer.RandomBattles);
-        Assert.AreEqual(5, profile.Randomizer.MaxEnemiesPerBattle);
+        Assert.IsTrue(profile.Randomizer.RandomBattles);
+        Assert.AreEqual(7, profile.Randomizer.MaxEnemiesPerBattle);
+        Assert.AreEqual(BattleGroupKit.ExtraVariantCount, profile.Randomizer.BattleVariants);
+    }
+
+    [TestMethod]
+    public void AllPresets_Enable15DefaultEncountersAndBossCurves()
+    {
+        Assert.AreEqual(4, GeneratorProfile.CurrentFormat);
+        foreach (var name in GeneratorPresets.Names)
+        {
+            var profile = GeneratorPresets.Create(name, 123);
+            Assert.AreEqual(GeneratorProfile.CurrentFormat, profile.Format, name);
+            Assert.IsFalse(profile.Randomizer.BattleGroups, name);
+            Assert.IsTrue(profile.Randomizer.RandomBattles, name);
+            Assert.AreEqual(7, profile.Randomizer.MaxEnemiesPerBattle, name);
+            Assert.AreEqual(BattleGroupKit.ExtraVariantCount, profile.Randomizer.BattleVariants, name);
+            Assert.AreEqual(1.0, profile.Randomizer.BossAttackCurveRate, 1e-9, name);
+            Assert.AreEqual(1.0, profile.Randomizer.BossSpeedCurveRate, 1e-9, name);
+            Assert.AreEqual(1.0, profile.Randomizer.BossDefenseCurveRate, 1e-9, name);
+        }
+    }
+
+    [TestMethod]
+    public void LegacyNamedProfile_RebuildsTo15Defaults()
+    {
+        var old = GeneratorPresets.Create(GeneratorPresets.Expedition, 123456);
+        old.Format = 3;
+        old.Randomizer.RandomBattles = false;
+        old.Randomizer.MaxEnemiesPerBattle = 5;
+        old.Randomizer.BattleVariants = 3;
+        old.QoL.PictoPopupCap = 0;
+        old.QoL.LimitBattleProcCards = true;
+
+        var normalized = MainWindow.NormalizeProfile(old);
+        Assert.AreEqual(GeneratorProfile.CurrentFormat, normalized.Format);
+        Assert.IsTrue(normalized.Randomizer.RandomBattles);
+        Assert.AreEqual(7, normalized.Randomizer.MaxEnemiesPerBattle);
+        Assert.AreEqual(BattleGroupKit.ExtraVariantCount, normalized.Randomizer.BattleVariants);
+        Assert.AreEqual(0, normalized.QoL.PictoPopupCap);
+        Assert.IsTrue(normalized.QoL.LimitBattleProcCards);
+    }
+
+    [TestMethod]
+    public void LegacyCustomProfile_MigratesEncounterDefaultsAndKeepsChoices()
+    {
+        var old = GeneratorPresets.Create(GeneratorPresets.Custom, 99);
+        old.Format = 3;
+        old.Randomizer.RandomBattles = false;
+        old.Randomizer.MaxEnemiesPerBattle = 5;
+        old.Randomizer.BattleVariants = 3;
+        old.Balance.LevelCap = 250;
+        old.Balance.LimitEquippedLuminas = false;
+
+        var normalized = MainWindow.NormalizeProfile(old);
+        Assert.AreEqual(GeneratorProfile.CurrentFormat, normalized.Format);
+        Assert.AreEqual(GeneratorPresets.Custom, normalized.Name);
+        Assert.IsTrue(normalized.Randomizer.RandomBattles);
+        Assert.AreEqual(7, normalized.Randomizer.MaxEnemiesPerBattle);
+        Assert.AreEqual(BattleGroupKit.ExtraVariantCount, normalized.Randomizer.BattleVariants);
+        Assert.AreEqual(250, normalized.Balance.LevelCap);
+        Assert.IsFalse(normalized.Balance.LimitEquippedLuminas);
+    }
+
+    [TestMethod]
+    public void FamilyWeaponFieldLootIds_UseAliasRows()
+    {
+        Assert.AreEqual("Reacherim_1_Shop", WeaponFamilyIdentityKit.FieldLootId("Reacherim_1"));
+        Assert.AreEqual("Sirenaro_2_Shop", WeaponFamilyIdentityKit.FieldLootId("Sirenaro_2"));
+        Assert.AreEqual("VD_Maelle_1_Shop", WeaponFamilyIdentityKit.FieldLootId("VD_Maelle_1"));
+        Assert.AreEqual("Sakaram", WeaponFamilyIdentityKit.FieldLootId("Sakaram"));
+        Assert.AreEqual("Reacherim_1", WeaponFamilyIdentityKit.CanonicalId("Reacherim_1_Shop"));
+        Assert.AreEqual("Sakaram", WeaponFamilyIdentityKit.CanonicalId("Sakaram"));
+    }
+
+    [TestMethod]
+    public void CoverageFixedGear_IsPreSeededAndRosterGatedAtJoinTier()
+    {
+        var placement = new RandomizerKit.LootPlacement();
+        foreach (var id in new[]
+                 {
+                     "Noahram", "Lunerim", "Maellum", "Scieleson", "Verleso", "Monocaro",
+                     "Deminerim", "AutoShell", "Recovery", "HealingParry", "ProtectingHeal", "LongerShell",
+                 })
+            Assert.IsTrue(placement.IsPreSeeded(id), $"{id} is a fixed starter/quest reward");
+
+        var catalog = new LootCatalog();
+        foreach (var id in new[] { "Grandaro", "Chromaro", "Boucharo", "Baguettaro", "Moissoso" })
+        {
+            Assert.IsFalse(RandomizerKit.WeaponAllowedAtTier(catalog, "Weapon", id, 2),
+                $"{id} is a Monoco/Verso T2 weapon and cannot appear before T3");
+            Assert.IsTrue(RandomizerKit.WeaponAllowedAtTier(catalog, "Weapon", id, 3),
+                $"{id} becomes eligible at T3 so coverage can place it there");
+        }
+    }
+
+    [TestMethod]
+    public void XpCurve_MatchesApprovedPost99Ramp()
+    {
+        Assert.AreEqual(33_333_333, GameplayTweaksKit.XpNeededForLevel(99));
+        Assert.AreEqual(33_521_708, GameplayTweaksKit.XpNeededForLevel(100));
+        Assert.AreEqual(44_432_020, GameplayTweaksKit.XpNeededForLevel(150));
+        Assert.AreEqual(66_666_666, GameplayTweaksKit.XpNeededForLevel(222));
+        Assert.AreEqual(100_051_936, GameplayTweaksKit.XpNeededForLevel(250));
+        Assert.AreEqual(206_574_567, GameplayTweaksKit.XpNeededForLevel(300));
+        Assert.AreEqual(333_333_333, GameplayTweaksKit.XpNeededForLevel(333));
+        Assert.AreEqual(333_333_333, GameplayTweaksKit.XpNeededForLevel(1000));
+        Assert.AreEqual(3, GameplayTweaksKit.XpNeededForLevel(333) % 10,
+            "Level 333 XP requirement must end in 3.");
     }
 
     [TestMethod]
@@ -65,6 +173,9 @@ public sealed class GeneratorPresetTests
         Assert.AreEqual(preset.BurnPlayerScale, defaults.BurnPlayerScale, 1e-9);
         Assert.AreEqual(preset.BurnDuration, defaults.BurnDuration);
         Assert.AreEqual(preset.BurnTailOff, defaults.BurnTailOff, 1e-9);
+        Assert.AreEqual(preset.CritDamageIncrease, defaults.CritDamageIncrease);
+        Assert.IsTrue(defaults.CritRateDamageScaling);
+        Assert.AreEqual(0.005, CritDamageKit.CritRateScalingStep);
     }
 
     [TestMethod]
@@ -177,6 +288,9 @@ public sealed class GeneratorPresetTests
         Assert.IsFalse(easy.Balance.Permadeath);
         Assert.IsTrue(easy.Balance.ReduceLuminaDrops);
         Assert.AreEqual(2.0, easy.Balance.LuminaDropMultiplier);
+        Assert.IsFalse(easy.Balance.LimitEquippedLuminas);
+        Assert.AreEqual(1, easy.Balance.EquippedLuminasPerLevel);
+        Assert.AreEqual(1, easy.Balance.EquippedLuminasLevelStep);
         Assert.AreEqual("instant", easy.QoL.PictoMastery);
         Assert.IsFalse(easy.QoL.LightStainWildcard);
         Assert.IsTrue(easy.Balance.ToTweaks(easy.QoL).DisableTutorials);
@@ -194,16 +308,35 @@ public sealed class GeneratorPresetTests
         Assert.IsTrue(brutal.Balance.BuffRegularEnemies);
         Assert.IsTrue(brutal.Balance.ReduceLuminaDrops);
         Assert.AreEqual(0.5, brutal.Balance.LuminaDropMultiplier);
+        Assert.IsFalse(brutal.Balance.LimitEquippedLuminas);
+        Assert.AreEqual(1, brutal.Balance.EquippedLuminasPerLevel);
+        Assert.AreEqual(3, brutal.Balance.EquippedLuminasLevelStep);
         Assert.IsFalse(brutal.Balance.Permadeath);
         for (int i = 0; i < 5; i++)
         {
             Assert.AreEqual(RegularEnemyBuffKit.DefaultHpBonus[i] * 2.0,
                 brutal.Balance.RegularEnemyHpBonus[i]);
-            Assert.AreEqual(RegularEnemyBuffKit.DefaultSpeedBonus[i] * 1.5,
+            // Hard no longer scales the regular speed bonus: T4/T5 bosses use
+            // the same speed curve in both presets and must stay ahead of
+            // regular Nevrons in Hard too.
+            Assert.AreEqual(RegularEnemyBuffKit.DefaultSpeedBonus[i],
                 brutal.Balance.RegularEnemySpeedBonus[i]);
             Assert.AreEqual(RegularEnemyBuffKit.DefaultAttackBonus[i] * 1.5,
                 brutal.Balance.RegularEnemyAttackBonus[i]);
         }
+        var normal = GeneratorPresets.Create(GeneratorPresets.Expedition, 123);
+        Assert.AreEqual(RandomizerKit.DefaultBossAttackCurveRate,
+            normal.Randomizer.BossAttackCurveRate);
+        Assert.AreEqual(RandomizerKit.DefaultBossSpeedCurveRate,
+            normal.Randomizer.BossSpeedCurveRate);
+        Assert.AreEqual(RandomizerKit.DefaultBossDefenseCurveRate,
+            normal.Randomizer.BossDefenseCurveRate);
+        Assert.AreEqual(RandomizerKit.DefaultBossAttackCurveRate,
+            brutal.Randomizer.BossAttackCurveRate);
+        Assert.AreEqual(RandomizerKit.DefaultBossSpeedCurveRate,
+            brutal.Randomizer.BossSpeedCurveRate);
+        Assert.AreEqual(RandomizerKit.DefaultBossDefenseCurveRate,
+            brutal.Randomizer.BossDefenseCurveRate);
 
         Assert.AreEqual("Easy", GeneratorPresets.Normalize("Gentler"));
         CollectionAssert.DoesNotContain(GeneratorPresets.Names, "Loot only");
@@ -236,6 +369,54 @@ public sealed class GeneratorPresetTests
     }
 
     [TestMethod]
+    public void EquippedLuminaCap_NormalIsOnePerTwoLevelsAndHardIsOnePerThreeLevels()
+    {
+        var easy = GeneratorPresets.Create(GeneratorPresets.Easy, 123);
+        Assert.IsFalse(easy.Balance.LimitEquippedLuminas);
+        Assert.AreEqual(1, easy.Balance.EquippedLuminasPerLevel);
+        Assert.AreEqual(1, easy.Balance.EquippedLuminasLevelStep);
+
+        var normal = GeneratorPresets.Create(GeneratorPresets.Expedition, 123);
+        Assert.IsFalse(normal.Balance.LimitEquippedLuminas);
+        Assert.AreEqual(LuminaEquipCapKit.DefaultPerLevel, normal.Balance.EquippedLuminasPerLevel);
+        Assert.AreEqual(LuminaEquipCapKit.DefaultLevelStep, normal.Balance.EquippedLuminasLevelStep);
+        Assert.AreEqual(2, normal.Balance.EquippedLuminasLevelStep);
+        var normalTweaks = normal.Balance.ToTweaks(normal.QoL);
+        Assert.IsFalse(normalTweaks.LimitEquippedLuminas);
+        Assert.IsFalse(normalTweaks.NeedsEquippedLuminaCap);
+        Assert.AreEqual(1, normalTweaks.EquippedLuminasPerLevel);
+        Assert.AreEqual(2, normalTweaks.EquippedLuminasLevelStep);
+
+        var hard = GeneratorPresets.Create(GeneratorPresets.Brutal, 123);
+        Assert.IsFalse(hard.Balance.LimitEquippedLuminas);
+        Assert.AreEqual(1, hard.Balance.EquippedLuminasPerLevel);
+        Assert.AreEqual(3, hard.Balance.EquippedLuminasLevelStep);
+        var hardTweaks = hard.Balance.ToTweaks(hard.QoL);
+        Assert.IsFalse(hardTweaks.NeedsEquippedLuminaCap);
+        Assert.AreEqual(1, hardTweaks.EquippedLuminasPerLevel);
+        Assert.AreEqual(3, hardTweaks.EquippedLuminasLevelStep);
+
+        // Opt-out is still possible for a custom/vanilla pack.
+        normal.Balance.LimitEquippedLuminas = false;
+        var off = normal.Balance.ToTweaks(normal.QoL);
+        Assert.IsFalse(off.LimitEquippedLuminas);
+        Assert.IsFalse(off.NeedsEquippedLuminaCap);
+
+        normal.Balance.LimitEquippedLuminas = true;
+        normal.Balance.EquippedLuminasPerLevel = 2;
+        normal.Balance.EquippedLuminasLevelStep = 4;
+        var on = normal.Balance.ToTweaks(normal.QoL);
+        Assert.AreEqual(2, on.EquippedLuminasPerLevel);
+        Assert.AreEqual(4, on.EquippedLuminasLevelStep);
+
+        normal.Balance.EquippedLuminasPerLevel = 999;
+        normal.Balance.EquippedLuminasLevelStep = 999;
+        var clamped = normal.Balance.ToTweaks(normal.QoL);
+        Assert.AreEqual(LuminaEquipCapKit.MaxPerLevel, clamped.EquippedLuminasPerLevel);
+        Assert.AreEqual(LuminaEquipCapKit.MaxLevelStep, clamped.EquippedLuminasLevelStep);
+    }
+
+    [TestMethod]
     public void NewProfile_UsesExpeditionCombatDefaults()
     {
         var profile = new GeneratorProfile();
@@ -244,6 +425,9 @@ public sealed class GeneratorPresetTests
         Assert.IsTrue(profile.Balance.BuffRegularEnemies);
         Assert.AreEqual("none", profile.QoL.PictoMastery);
         Assert.AreEqual("TwoRow", profile.PartyFormation);
+        Assert.IsFalse(profile.Balance.LimitEquippedLuminas);
+        Assert.AreEqual(1, profile.Balance.EquippedLuminasPerLevel);
+        Assert.AreEqual(2, profile.Balance.EquippedLuminasLevelStep);
     }
 
     [TestMethod]
@@ -268,8 +452,15 @@ public sealed class GeneratorPresetTests
         original.PartyFormation = "CShape";
         original.QoL.LightStainWildcard = true;
         original.QoL.PictoPopupCap = 7;
+        original.Balance.LimitEquippedLuminas = true;
+        original.Balance.EquippedLuminasPerLevel = 2;
+        original.Balance.EquippedLuminasLevelStep = 3;
         original.Randomizer.MaxEnemiesPerBattle = 8;
+        original.Randomizer.RandomBattles = false;
         original.Randomizer.ExtremeBossDefense = true;
+        original.Randomizer.BossAttackCurveRate = 1.25;
+        original.Randomizer.BossSpeedCurveRate = 1.5;
+        original.Randomizer.BossDefenseCurveRate = 0.75;
 
         var json = JsonSerializer.Serialize(original);
         var loaded = JsonSerializer.Deserialize<GeneratorProfile>(json);
@@ -282,9 +473,174 @@ public sealed class GeneratorPresetTests
         Assert.AreEqual(original.Balance.LevelCap, loaded.Balance.LevelCap);
         Assert.AreEqual(original.Balance.AttributeCap, loaded.Balance.AttributeCap);
         Assert.AreEqual(original.QoL.PictoPopupCap, loaded.QoL.PictoPopupCap);
+        Assert.IsTrue(loaded.Balance.LimitEquippedLuminas);
+        Assert.AreEqual(2, loaded.Balance.EquippedLuminasPerLevel);
+        Assert.AreEqual(3, loaded.Balance.EquippedLuminasLevelStep);
         Assert.IsTrue(loaded.QoL.LightStainWildcard);
         Assert.AreEqual(8, loaded.Randomizer.MaxEnemiesPerBattle);
+        Assert.IsFalse(loaded.Randomizer.RandomBattles);
         Assert.IsTrue(loaded.Randomizer.ExtremeBossDefense);
+        Assert.AreEqual(1.25, loaded.Randomizer.BossAttackCurveRate, 1e-9);
+        Assert.AreEqual(1.5, loaded.Randomizer.BossSpeedCurveRate, 1e-9);
+        Assert.AreEqual(0.75, loaded.Randomizer.BossDefenseCurveRate, 1e-9);
+    }
+
+    [TestMethod]
+    public void T4T5SpeedCurve_ClearsRegularMaxAtFloorAndHits20PercentAtDefault()
+    {
+        Assert.AreEqual(RandomizerKit.BossSpeedCurveFloorMultiple,
+            RandomizerKit.SpeedRoleMultiplier(RandomizerKit.ShareFloor), 1e-9);
+        Assert.AreEqual(RandomizerKit.BossSpeedCurveDefaultMultiple,
+            RandomizerKit.SpeedRoleMultiplier(RandomizerKit.BossSpeedDefaultShare), 1e-9);
+        Assert.IsTrue(RandomizerKit.SpeedRoleMultiplier(0.82)
+            > RandomizerKit.BossSpeedCurveDefaultMultiple);
+
+        foreach (var tier in new[] { 4, 5 })
+        {
+            var i = tier - 1;
+            var midBand = (RandomizerKit.DefaultStatLo[i] + RandomizerKit.DefaultStatHi[i]) / 2.0;
+            var maxOverMid = RandomizerKit.DefaultStatHi[i] / midBand;
+            Assert.IsTrue(RandomizerKit.BossSpeedCurveFloorMultiple >= maxOverMid,
+                $"T{tier} floor multiple must clear the max regular band roll");
+
+            for (var level = 60; level <= 99; level++)
+            {
+                var anchor = RandomizerKit.RegularSpeedAnchor(level, tier);
+                var regularMax = anchor * maxOverMid;
+                var floor = RandomizerKit.BossSpeedCurveTarget(level, tier, RandomizerKit.ShareFloor);
+                var normal = RandomizerKit.BossSpeedCurveTarget(level, tier,
+                    RandomizerKit.BossSpeedDefaultShare);
+                Assert.IsTrue(floor >= regularMax,
+                    $"T{tier} L{level}: floor boss {floor:0.#} must beat regular max {regularMax:0.#}");
+                Assert.AreEqual(1.20, normal / anchor, 1e-9,
+                    $"T{tier} L{level}: default boss should be 20% over the regular midpoint");
+            }
+        }
+    }
+
+    [TestMethod]
+    public void T4T5CurveRates_AreGranularClampedAndAppliedLinearly()
+    {
+        var level = 91;
+        var share = 0.4123105625617661;
+        var speed1 = RandomizerKit.BossSpeedCurveTarget(level, 5, share, 1.0);
+        Assert.AreEqual(1.5 * speed1,
+            RandomizerKit.BossSpeedCurveTarget(level, 5, share, 1.5), 1e-6);
+        var atk1 = RandomizerKit.BossAttackCurveTarget(level, 0.7, 1.0);
+        Assert.AreEqual(0.5 * atk1,
+            RandomizerKit.BossAttackCurveTarget(level, 0.7, 0.5), 1e-6);
+        var def1 = RandomizerKit.BossDefenseCurveTarget(level, 0.4, false, 1.0);
+        Assert.AreEqual(2.0 * def1,
+            RandomizerKit.BossDefenseCurveTarget(level, 0.4, false, 2.0), 1e-6);
+        Assert.AreEqual(RandomizerKit.MinBossCurveRate,
+            RandomizerKit.ClampBossCurveRate(0));
+        Assert.AreEqual(RandomizerKit.DefaultBossSpeedCurveRate,
+            RandomizerKit.ClampBossCurveRate(double.NaN));
+        Assert.AreEqual(RandomizerKit.MaxBossCurveRate,
+            RandomizerKit.ClampBossCurveRate(99));
+    }
+
+    [TestMethod]
+    public void RegularEnemyBuff_ExcludesCurveBossesAndNormalizesEliteSpeed()
+    {
+        var regular = new LootCatalog.EnemyInfo
+        {
+            CodeName = "MM_Danseuse", Archetype = "Regular", Level = 58,
+        };
+        Assert.IsTrue(RegularEnemyBuffKit.IsRegularRow("MM_Danseuse", regular, false));
+        // WhiteNevronBoss rows with IsBoss=false must still be excluded.
+        Assert.IsFalse(RegularEnemyBuffKit.IsRegularRow(
+            "QUEST_Danseuse_DanceClass", regular, false));
+        Assert.IsFalse(RegularEnemyBuffKit.IsRegularRow(
+            "FC_ChalierSword", new LootCatalog.EnemyInfo
+            {
+                CodeName = "FC_ChalierSword", Archetype = "Strong", Level = 79,
+            }, false));
+        // Regular-archetype rows with IsBoss=true (Ono / DLC balloon) are curve
+        // bosses and must not receive the regular buff.
+        Assert.IsFalse(RegularEnemyBuffKit.IsRegularRow(
+            "Quest_GestralSumo9999", regular, true));
+        Assert.IsFalse(RegularEnemyBuffKit.IsRegularRow(
+            "VD_GestralBalloon", regular, true));
+        // Petank lumina enemies and tutorials keep their regular-buff treatment.
+        Assert.IsTrue(RegularEnemyBuffKit.IsRegularRow(
+            "Petank_Blue", new LootCatalog.EnemyInfo { Archetype = "Petank" }, true));
+        Assert.IsTrue(RegularEnemyBuffKit.IsRegularRow(
+            "MM_Stalact_GradientAttackTutorial",
+            new LootCatalog.EnemyInfo { Archetype = "Elite", Level = 60 }, true));
+
+        Assert.AreEqual((1 + 1.0) / 1.5,
+            RegularEnemyBuffKit.SpeedFactor("Elite", 1.0), 1e-9);
+        Assert.AreEqual(1 + 1.0,
+            RegularEnemyBuffKit.SpeedFactor("Regular", 1.0), 1e-9);
+    }
+
+    [TestMethod]
+    public void EnemyEffectiveStats_UsesRuntimeAreaLevelAndOverrides()
+    {
+        var row = JObject.Parse("""
+            {"Level":35,"EnemyActorClassSoft":"","EnemyArchetype":"BP_DataAsset_Archetype_Regular"}
+            """);
+        var frozen = new LootCatalog.EnemyInfo
+        {
+            CodeName = "MM_Danseuse", DisplayName = "Danseuse (Frozen Hearts)",
+            Archetype = "Regular", Level = 58,
+        };
+        Assert.AreEqual(63, EnemyRuntimeLevels.Resolve("MM_Danseuse", row, frozen));
+
+        var cfh = new LootCatalog.EnemyInfo
+        {
+            CodeName = "CFH_Mime", DisplayName = "Mime (Flying Manor)",
+            Archetype = "Strong", Level = 83,
+        };
+        Assert.AreEqual(83, EnemyRuntimeLevels.Resolve("CFH_Mime", row, cfh));
+
+        var rd = new LootCatalog.EnemyInfo
+        {
+            CodeName = "RD_Aberration", DisplayName = "Aberration (Renoir's Drafts)",
+            Archetype = "Strong", Level = 991,
+        };
+        Assert.AreEqual(91, EnemyRuntimeLevels.Resolve("RD_Aberration", row, rd));
+
+        var alicia = new LootCatalog.EnemyInfo
+        {
+            CodeName = "RC_Alicia", DisplayName = "Alicia (The Reacher)",
+            Archetype = "Boss", Level = 69,
+        };
+        Assert.AreEqual(58, EnemyRuntimeLevels.Resolve("RC_Alicia", row, alicia));
+        Assert.AreEqual(69, EnemyRuntimeLevels.Resolve("RC_Alicia", row, alicia,
+            new Dictionary<string, List<int>> { ["RC_Alicia"] = new() { 69 } }));
+
+        var t5 = new LootCatalog.EnemyInfo
+        {
+            CodeName = "T5_MM_Danseuse", DisplayName = "T5_MM_Danseuse",
+            Archetype = "Regular", Level = 99,
+        };
+        var t5Row = JObject.Parse("""{"Level":99,"EnemyScaling":{"HP":1,"Speed":1,"PhysicalAttack":1}}""");
+        Assert.AreEqual(99, EnemyRuntimeLevels.Resolve("T5_MM_Danseuse", t5Row, t5));
+
+        var catalog = new LootCatalog();
+        catalog.RegisterEnemy("Probe", new LootCatalog.EnemyInfo
+        {
+            CodeName = "Probe", DisplayName = "Mime (Flying Manor)",
+            Archetype = "Regular", Level = 13,
+        });
+        var baseline = JObject.Parse("""
+            {"Level":13,"EnemyScaling":{"HP":1,"Speed":1,"PhysicalAttack":1,"MagicalAttack":0},
+             "EnemyArchetype":"BP_DataAsset_Archetype_Regular"}
+            """);
+        Assert.IsTrue(EnemyEffectiveStats.TryCompute("Probe", baseline, _ => "Regular",
+            out var hp, out _, out _, catalog));
+        Assert.AreEqual(Math.Round(EnemyEffectiveStats.ArchetypeStat("Regular", 83, "HP")), hp, 1);
+
+        var overrides = new Dictionary<string, List<int>>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Probe"] = new() { 50, 77 },
+        };
+        Assert.IsTrue(EnemyEffectiveStats.TryCompute("Probe", baseline, _ => "Regular",
+            out var hpOverride, out _, out _, catalog, overrides));
+        Assert.AreEqual(Math.Round(EnemyEffectiveStats.ArchetypeStat("Regular", 77, "HP")),
+            hpOverride, 1);
     }
 }
 
@@ -294,9 +650,9 @@ public sealed class GeneratorOptionMappingTests
     [TestMethod]
     public void PackName_MatchesShippedV13Containers()
     {
-        Assert.AreEqual("_v1.4.9", GeneratorInfo.PackRevision);
-        Assert.AreEqual("ExpeditionInfinity_123456_v1.4.9_P", GeneratorInfo.PackName(123456));
-        Assert.AreEqual("ExpeditionInfinity_7539815_v1.4.9_P", GeneratorInfo.PackName(7539815));
+        Assert.AreEqual("_v1.5.0_HOTFIX", GeneratorInfo.PackRevision);
+        Assert.AreEqual("ExpeditionInfinity_123456_v1.5.0_HOTFIX_P", GeneratorInfo.PackName(123456));
+        Assert.AreEqual("ExpeditionInfinity_7539815_v1.5.0_HOTFIX_P", GeneratorInfo.PackName(7539815));
     }
 
     [TestMethod]
@@ -415,13 +771,74 @@ public sealed class GeneratorOptionMappingTests
     }
 
     [TestMethod]
-    public void RandomizerDefaults_AreStableForV13()
+    public void RandomizerDefaults_AreStableFor15()
     {
         var settings = new RandomizerKit.Settings();
         Assert.IsFalse(settings.BattleGroups);
-        Assert.IsFalse(settings.RandomBattles);
-        Assert.AreEqual(5, settings.MaxEnemiesPerBattle);
+        Assert.IsTrue(settings.RandomBattles);
+        Assert.AreEqual(7, settings.MaxEnemiesPerBattle);
+        Assert.AreEqual(BattleGroupKit.ExtraVariantCount, settings.BattleVariants);
+        Assert.AreEqual(1.0, settings.BossAttackCurveRate, 1e-9);
+        Assert.AreEqual(1.0, settings.BossSpeedCurveRate, 1e-9);
+        Assert.AreEqual(1.0, settings.BossDefenseCurveRate, 1e-9);
         Assert.AreEqual("", settings.BattleGroupsAreaPrefix);
+    }
+
+    [TestMethod]
+    public void EncounterTierCaps_MatchRequestedRanges()
+    {
+        var s = new RandomizerKit.Settings();
+        Assert.AreEqual(3, BattleGroupKit.MaxEnemiesForTier(1, s));
+        Assert.AreEqual(4, BattleGroupKit.MaxEnemiesForTier(2, s));
+        Assert.AreEqual(5, BattleGroupKit.MaxEnemiesForTier(3, s));
+        Assert.AreEqual(6, BattleGroupKit.MaxEnemiesForTier(4, s));
+        Assert.AreEqual(7, BattleGroupKit.MaxEnemiesForTier(5, s));
+        Assert.AreEqual(16, BattleGroupKit.VariantFamilySize);
+        Assert.AreEqual(15, BattleGroupKit.ExtraVariantCount);
+
+        s.MaxEnemiesPerBattle = 5;
+        Assert.AreEqual(3, BattleGroupKit.MaxEnemiesForTier(1, s));
+        Assert.AreEqual(5, BattleGroupKit.MaxEnemiesForTier(5, s));
+    }
+
+    [TestMethod]
+    public void FormationOrder_PutsLargeEnemiesInBackSlots()
+    {
+        var roster = new[]
+        {
+            "ML_Portier_Gold", "ML_Lancelier_Gold", "ML_Volester_Gold", "ML_Ramasseur_Gold",
+        };
+        var ordered = BattleGroupKit.OrderForFormation(roster);
+        CollectionAssert.AreEqual(new[]
+        {
+            "ML_Lancelier_Gold", "ML_Ramasseur_Gold", "ML_Volester_Gold", "ML_Portier_Gold",
+        }, ordered.ToArray());
+        Assert.IsTrue(BattleGroupKit.EnemySizeRank("ML_Portier_Gold")
+            > BattleGroupKit.EnemySizeRank("ML_Lancelier_Gold"));
+        var same = BattleGroupKit.OrderForFormation(new[] { "SM_A", "SM_B", "SM_C" });
+        CollectionAssert.AreEqual(new[] { "SM_A", "SM_B", "SM_C" }, same.ToArray());
+    }
+
+    [TestMethod]
+    public void EnemyFormation_OnlyExtraSlotsGetFallbackOffsets()
+    {
+        var offsets = BattleGroupKit.EnemyOffsets(7);
+        for (int i = 0; i < 4; i++)
+        {
+            Assert.AreEqual(0.0, offsets[i].Fwd, 1e-9, $"vanilla slot {i} keeps its authored anchor");
+            Assert.AreEqual(0.0, offsets[i].Right, 1e-9, $"vanilla slot {i} keeps its authored anchor");
+        }
+        for (int i = 4; i < offsets.Length; i++)
+        {
+            Assert.IsTrue(offsets[i].Fwd < 0, $"extra slot {i} fallback should sit behind anchor 0");
+            for (int j = 4; j < i; j++)
+            {
+                double df = offsets[i].Fwd - offsets[j].Fwd;
+                double dr = offsets[i].Right - offsets[j].Right;
+                Assert.IsTrue(df * df + dr * dr > 100 * 100,
+                    $"extra fallback slots {j} and {i} are too close");
+            }
+        }
     }
 
     [TestMethod]

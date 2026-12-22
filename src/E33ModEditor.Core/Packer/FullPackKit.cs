@@ -218,11 +218,15 @@ public static class FullPackKit
         PictosCreateKit.RemoveStainPictos(modDir);
         total += PictosMagnitudeKit.Inject(modDir, copyTables: false);
         total += SpecialPictosKit.Apply(modDir);
+        total += UnluckyMarkKit.Apply(modDir);
+        // Clear the retired damage-limit legacy copy BEFORE the 1.5 batches
+        // stage their BP_BattleDamages Dizzy/Drunken Master patch.
+        total += DamageLimitKit.RemoveThreeTier(modDir);
+        total += Pictos15Registry.ApplyAll(modDir, log);
         total += CutPictosKit.Apply(modDir);
         total += BombPictosKit.Apply(modDir);
         total += ReviveDebuffKit.Apply(modDir);
         total += CleanseTweakKit.Apply(modDir);
-        total += DamageLimitKit.RemoveThreeTier(modDir);
         total += DamageLimitKit.RenamePaintedPower(modDir);
         // Must run last among the picto kits: it repairs rows created by older
         // packs (CloneRow is a no-op once a row exists) and stages the extended
@@ -252,6 +256,12 @@ public static class FullPackKit
             log("Might weapon scaling…");
             total += MightScalingKit.Apply(modDir);
             MightScalingKit.Verify(modDir);
+            if (tweaks.NeedsEquippedLuminaCap
+                && !LuminaEquipCapKit.Verify(modDir, tweaks.EquippedLuminasPerLevel,
+                    tweaks.EquippedLuminasLevelStep))
+                throw new InvalidDataException(
+                    "lumina-cap verification failed: staged BP_CharacterData / " +
+                    "BP_PassiveEffectInstance do not match the configured per-level cap");
         }
         // Source damage caps. The Normal and Ultima caps are editable in the
         // seed generator's Balance tab; 0 means no cap.
@@ -285,6 +295,10 @@ public static class FullPackKit
             log("[damagecap] verified source caps" + (tweaks.NeedsCritDamage ? " + crit scaling" : ""));
         else if (tweaks.NeedsCritDamage)
             log("[crit] verified crit-rate damage scaling in the staged pack");
+
+        // CritDamageKit/DamageCapKit/GameplayTweaksKit can restage or delete
+        // BP_BattleDamages; re-apply the idempotent 1.5 Dizzy/Drunken Master miss hook.
+        total += Picto15Batch07Kit.ApplyGlobalDizzyHooks(modDir);
 
         var overhaul = opt.SkillOverhaul ?? SkillOverhaulKit.LoadSettings();
         var gustaveOn = overhaul.CharacterEnabled("Gustave");
@@ -454,7 +468,7 @@ public static class FullPackKit
             // Only the five-member formation spreads the party wide enough for
             // Simon's per-move random target to read as "facing the wrong way".
             // With the vanilla three-member party his authored targeting is fine.
-            log("Simon: centre-party targeting and extra spacing…");
+            log("Simon: centre-party targeting…");
             total += SimonFacingKit.Apply(modDir, log);
         }
 
@@ -512,7 +526,40 @@ public static class FullPackKit
             log("[freeaim] skipped in Bigger Party Mod compatibility mode");
         }
 
+        if (compatUtoc is null)
+        {
+            log("Fixing battle XP reward compounding…");
+            total += BattleExperienceKit.Apply(modDir, log);
+        }
+        else
+        {
+            log("[battle-xp] skipped in Bigger Party Mod compatibility mode");
+        }
+
         StripUnroundtrippable(modDir, luneOn, log);
+
+        // Late idempotent hooks for shared battle assets touched by earlier/later kits.
+        total += Picto15Batch07Kit.ApplyGlobalDizzyHooks(modDir);
+        Picto15Batch09Kit.ApplyLateHooks(modDir, patchBattleBase: compatUtoc is null);
+
+        // Re-verify BP_BattleDamages edits after the late hooks: Dizzy used to
+        // re-stage vanilla here and silently wipe the damage caps and crit scaling.
+        if (tweaks.DamageCaps)
+        {
+            damagePath ??= GameplayTweaksKit.FindAsset(modDir, "BP_BattleDamages.uasset");
+            if (damagePath is null || !DamageCapKit.Verify(damagePath, tweaks.DamageCapsConfig))
+                throw new InvalidDataException(
+                    "post-hook damage-cap verification failed: BP_BattleDamages.ApplyClamp does not " +
+                    "match the configured source caps");
+        }
+        if (tweaks.NeedsCritDamage)
+        {
+            damagePath ??= GameplayTweaksKit.FindAsset(modDir, "BP_BattleDamages.uasset");
+            if (damagePath is null || !CritDamageKit.Verify(damagePath, tweaks.CritDamageIncrease, tweaks.CritRateDamageScaling))
+                throw new InvalidDataException(
+                    "post-hook crit-rate verification failed: BP_BattleDamages.ApplyCriticalHitModifiers " +
+                    "does not match the configured crit scaling");
+        }
 
         // Vanilla rows that shipped with culture-invariant English (Auto Burn,
         // Auto Curse) need StringTable keys before the locres is built.
@@ -757,6 +804,7 @@ public static class FullPackKit
     private static LootCatalog BuildCatalog()
     {
         var catalog = new LootCatalog();
+        catalog.RegisterExtraPictos(Pictos15Registry.CreatedPictos);
         var chestsPath = FileCopy.FindTablesAsset("DT_ChestsContent.uasset")
             ?? throw new FileNotFoundException("DT_ChestsContent.uasset");
         var enemiesPath = FileCopy.FindTablesAsset("DT_jRPG_Enemies.uasset")

@@ -58,6 +58,7 @@ try
         "enum-guard-smoke" => CmdEnumGuardSmoke(args),
         "tweaks-smoke" => CmdTweaksSmoke(args),
         "popup-cap-smoke" => CmdPopupCapSmoke(args),
+        "lumina-cap-smoke" => CmdLuminaCapSmoke(args),
         "balance-smoke" => CmdBalanceSmoke(args),
         "pictos-smoke" => CmdPictosSmoke(args),
         "picto-tags" => CmdPictoTags(args),
@@ -674,14 +675,15 @@ static int CmdRandoSmoke(string[] args)
         if (!ok) randoFails++;
     }
 
-    // Ranked weapons are written to loot by their bare family name
-    // (Reacherim_1 → Reacherim), so a pool lookup must accept either an exact
-    // row id or the family's _1/_2 variant.
+    // Family weapons are written to field/boss/chest loot through their
+    // complete alias row id (Reacherim_1_Shop etc); pool lookups use the
+    // canonical tier-list id and accept either exact rank row or _1/_2 family.
     static bool PoolHas(IEnumerable<string> pool, string id)
     {
         if (string.IsNullOrEmpty(id)) return false;
-        if (pool.Contains(id)) return true;
-        return pool.Contains(id + "_1") || pool.Contains(id + "_2");
+        var canonical = E33ModEditor.Core.Loot.WeaponFamilyIdentityKit.CanonicalId(id);
+        if (pool.Contains(id) || pool.Contains(canonical)) return true;
+        return pool.Contains(canonical + "_1") || pool.Contains(canonical + "_2");
     }
 
     var catalog = NewLootCatalogWithExtras();
@@ -721,6 +723,75 @@ static int CmdRandoSmoke(string[] args)
     Console.WriteLine("key-sample " + string.Join(",", sampleKeys));
     for (int t = 1; t <= 5; t++)
         Console.WriteLine($"elements T{t} " + string.Join(",", E33ModEditor.Core.Loot.RandomizerKit.WeaponElementPool(t)));
+
+    // Field-loot identities: every family weapon (Reach*/Siren*/VD_*) must
+    // resolve through its complete alias row after EnsureFamilyAliases. The
+    // game lookup chain requires item row -> Item_HardcodedName -> definition
+    // row -> icon row; the original labels/bare family names fail that chain.
+    {
+        var familyDir = Path.Combine(EditorPaths.RepoRoot, "work", "mod_randosmoke_family");
+        if (Directory.Exists(familyDir)) Directory.Delete(familyDir, true);
+        Directory.CreateDirectory(familyDir);
+        void CopyFamilyTable(string rootName, string rel)
+        {
+            var src = Path.Combine(EditorPaths.RepoRoot, "work", "tables", rootName,
+                rel.Replace('/', Path.DirectorySeparatorChar));
+            if (!File.Exists(src)) throw new FileNotFoundException(src);
+            var dest = Path.Combine(familyDir, rel.Replace('/', Path.DirectorySeparatorChar));
+            Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
+            FileCopy.AssetPair(src, dest);
+        }
+        const string itemsRel = "Sandfall/Content/jRPGTemplate/Datatables/DT_jRPG_Items.uasset";
+        const string compRel = "Sandfall/Content/jRPGTemplate/Datatables/DT_jRPG_Items_Composite.uasset";
+        const string defsRel = "Sandfall/Content/Gameplay/Pictos/Gear/Weapons/DT_WeaponDefinitions.uasset";
+        const string iconsRel = "Sandfall/Content/UI/Resources/Datatables/WeaponIcons/DT_WeaponIcons.uasset";
+        CopyFamilyTable("DT_jRPG_Items", itemsRel);
+        CopyFamilyTable("DT_jRPG_Items_Composite", compRel);
+        CopyFamilyTable("DT_WeaponDefinitions", defsRel);
+        CopyFamilyTable("DT_WeaponIcons", iconsRel);
+
+        E33ModEditor.Core.Loot.WeaponFamilyIdentityKit.EnsureFamilyAliases(familyDir);
+        var itemEd = new DataTableEditor(Path.Combine(familyDir, itemsRel));
+        var compEd = new DataTableEditor(Path.Combine(familyDir, compRel));
+        var defEd = new DataTableEditor(Path.Combine(familyDir, defsRel));
+        var iconEd = new DataTableEditor(Path.Combine(familyDir, iconsRel));
+        static string NameField(UAssetAPI.PropertyTypes.Structs.StructPropertyData row, string field) =>
+            row.Value.FirstOrDefault(p => DataTableEditor.CleanName(p.Name) == field)
+                is UAssetAPI.PropertyTypes.Objects.NamePropertyData nm
+                    ? nm.Value?.ToString() ?? "" : "";
+        int familyCount = 0, fieldIdentityBad = 0, chainBad = 0;
+        for (int tier = 1; tier <= 5; tier++)
+        {
+            if (!catalog.Tiers.TryGetValue($"Weapon_Tier{tier}", out var pool)) continue;
+            foreach (var id in pool)
+            {
+                if (!E33ModEditor.Core.Loot.WeaponFamilyIdentityKit.IsFamilyWeaponId(id)) continue;
+                familyCount++;
+                var fieldId = E33ModEditor.Core.Loot.WeaponFamilyIdentityKit.FieldLootId(id);
+                if (fieldId != E33ModEditor.Core.Loot.WeaponFamilyIdentityKit.AliasFor(id)
+                    || !E33ModEditor.Core.Loot.WeaponFamilyIdentityKit.IsShopAlias(fieldId))
+                    fieldIdentityBad++;
+                if (!itemEd.TryGetRow(fieldId, out var itemRow)
+                    || NameField(itemRow, "Item_HardcodedName") != fieldId)
+                    chainBad++;
+                if (!compEd.TryGetRow(fieldId, out var compRow)
+                    || NameField(compRow, "Item_HardcodedName") != fieldId)
+                    chainBad++;
+                if (!defEd.TryGetRow(fieldId, out var defRow)
+                    || NameField(defRow, "DefinitionID") != fieldId)
+                    chainBad++;
+                if (!iconEd.HasRow(fieldId)) chainBad++;
+            }
+        }
+        Chk(E33ModEditor.Core.Loot.WeaponFamilyIdentityKit.FieldLootId("Sakaram") == "Sakaram",
+            "non-family weapon field id stays canonical");
+        Chk(E33ModEditor.Core.Loot.WeaponFamilyIdentityKit.CanonicalId("Reacherim_1_Shop") == "Reacherim_1",
+            "shop alias maps back to canonical tier id");
+        Chk(familyCount == 31, $"all 31 family weapons found in tier pools (got {familyCount})");
+        Chk(fieldIdentityBad == 0, "every family weapon field id is its complete alias row");
+        Chk(chainBad == 0,
+            "every family weapon alias resolves item -> hardcoded name -> definition -> icon");
+    }
 
     var dir = Path.Combine(EditorPaths.RepoRoot, "work", "mod_randosmoke");
     if (Directory.Exists(dir)) Directory.Delete(dir, true);
@@ -806,6 +877,8 @@ static int CmdRandoSmoke(string[] args)
     PictosCreateKit.InjectPainterConversions(chestDir);
     PictosCreateKit.InjectStatusAffinities(chestDir);
     PictosMagnitudeKit.Inject(chestDir, copyTables: false);
+    UnluckyMarkKit.Apply(chestDir);
+    Pictos15Registry.ApplyAll(chestDir);
     CutPictosKit.Apply(chestDir);
     PictoTagKit.Apply(chestDir);
     var cs = new E33ModEditor.Core.Loot.RandomizerKit.Settings
@@ -826,6 +899,10 @@ static int CmdRandoSmoke(string[] args)
     foreach (var row in chestJson.Properties())
     {
         chests++;
+        // Sea chests deliberately use one multi-entry weighted section.
+        if (string.Equals(row.Name, E33ModEditor.Core.Loot.RandomizerKit.SeaChestRow,
+                StringComparison.OrdinalIgnoreCase))
+            continue;
         var secs = row.Value["LootTableSections"] as Newtonsoft.Json.Linq.JArray
             ?? new Newtonsoft.Json.Linq.JArray();
         if (secs.Count == 0) emptyChest++;
@@ -841,6 +918,120 @@ static int CmdRandoSmoke(string[] args)
         Console.Error.WriteLine(
             "rando-smoke FAILED: chests must be single-entry sections (one drop each) and include multi-drop chests");
         return 1;
+    }
+
+    // 100% weapon/picto coverage: this staging has only Chests + Paint Cages
+    // active (no enemies, shops or dialogue), so every packed tier-pool id
+    // that is not a fixed starter/quest reward must appear in the chest table.
+    // The coverage pass fills any leftovers into ChromaPack (or, only when
+    // exhausted, LuminaPoint) entries in a compatible area tier.
+    {
+        var packed = E33ModEditor.Core.Loot.RandomizerKit.PackedItemIds(chestDir);
+        var chestItems = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var row in chestJson.Properties())
+        {
+            var secsC = row.Value["LootTableSections"] as Newtonsoft.Json.Linq.JArray;
+            if (secsC is null) continue;
+            foreach (var sec in secsC)
+            {
+                var entsC = sec["LootEntries"] as Newtonsoft.Json.Linq.JArray;
+                if (entsC is null) continue;
+                foreach (var ent in entsC)
+                {
+                    var raw = ent["ItemID"]?.ToString() ?? "";
+                    if (raw.Length == 0) continue;
+                    chestItems.Add(E33ModEditor.Core.Loot.WeaponFamilyIdentityKit.CanonicalId(raw));
+                }
+            }
+        }
+        var fixedGear = new E33ModEditor.Core.Loot.RandomizerKit.LootPlacement();
+        var uncovered = new List<string>();
+        int checkedIds = 0;
+        foreach (var type in new[] { "Pictos", "Weapon" })
+            for (int t = 1; t <= 5; t++)
+                foreach (var id in catalog.PoolFor(type, t))
+                {
+                    if (!packed.Contains(id) || fixedGear.IsPreSeeded(id)) continue;
+                    checkedIds++;
+                    if (!chestItems.Contains(id)) uncovered.Add($"{type}/T{t}/{id}");
+                }
+        Console.WriteLine($"coverage: checked={checkedIds} uncovered={uncovered.Count}");
+        Chk(uncovered.Count == 0,
+            "all non-fixed tiered weapons and pictos appear in chest loot (chests-only staging)");
+        if (uncovered.Count > 0)
+            Console.Error.WriteLine("  missing: " + string.Join(", ", uncovered.Take(30)));
+
+        // Roster gate check for Monoco's T2 weapons: T2 chests cannot place
+        // them before Monoco joins, so coverage must land them in T3+ chests.
+        var tierById = catalog.Checks
+            .Where(c => c.Source == "Chest" || c.Source == E33ModEditor.Core.Loot.LootCatalog.PaintCageSource)
+            .GroupBy(c => c.Id, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First().Tier, StringComparer.OrdinalIgnoreCase);
+        foreach (var id in new[] { "Grandaro", "Chromaro", "Boucharo", "Baguettaro" })
+        {
+            var rows = new List<int>();
+            foreach (var row in chestJson.Properties())
+            {
+                var secsC = row.Value["LootTableSections"] as Newtonsoft.Json.Linq.JArray;
+                if (secsC is null) continue;
+                foreach (var sec in secsC)
+                {
+                    var entsC = sec["LootEntries"] as Newtonsoft.Json.Linq.JArray;
+                    if (entsC is null) continue;
+                    foreach (var ent in entsC)
+                        if (E33ModEditor.Core.Loot.WeaponFamilyIdentityKit.CanonicalId(
+                                ent["ItemID"]?.ToString() ?? "") == id
+                            && tierById.TryGetValue(row.Name, out var ct))
+                            rows.Add(ct);
+                }
+            }
+            Chk(rows.Count > 0 && rows.All(t => t >= 3),
+                $"{id} (Monoco T2) is covered in T3+ chests, never pre-recruitment T2 (tiers: {string.Join(",", rows)})");
+        }
+    }
+
+    // Sea chests (the 12 underwater world-map treasures, one shared row):
+    // one weighted section giving equal 1/3 odds of a T4 picto (each T4
+    // pictos entry weight 1), 21 Lumina, or 21 Grandiose Catalysts.
+    {
+        var seaRow = chestJson[E33ModEditor.Core.Loot.RandomizerKit.SeaChestRow] as Newtonsoft.Json.Linq.JObject;
+        var seaSecs = seaRow?["LootTableSections"] as Newtonsoft.Json.Linq.JArray;
+        var seaEnts = seaSecs is { Count: 1 }
+            ? seaSecs[0]?["LootEntries"] as Newtonsoft.Json.Linq.JArray
+            : null;
+        Chk(seaRow is not null && seaSecs is { Count: 1 } && seaEnts is { Count: > 2 },
+            "sea chest row has one weighted section");
+        if (seaEnts is not null)
+        {
+            var entries = seaEnts.OfType<Newtonsoft.Json.Linq.JObject>().ToList();
+            var lumina = entries.FirstOrDefault(e => e["ItemID"]?.ToString() == "Consumable_LuminaPoint");
+            var catalyst = entries.FirstOrDefault(e => e["ItemID"]?.ToString() == "UpgradeMaterial_Level4");
+            Chk(lumina?["Quantity"]?.ToObject<int>() == 21
+                    && catalyst?["Quantity"]?.ToObject<int>() == 21,
+                "sea chest lumina and Grandiose catalyst quantities are 21");
+            var t4Pool = catalog.PoolFor("Pictos", 4).ToHashSet(StringComparer.Ordinal);
+            var pictoEntries = entries
+                .Where(e => t4Pool.Contains(e["ItemID"]?.ToString() ?? ""))
+                .ToList();
+            Chk(pictoEntries.Count > 0 && entries.Count == pictoEntries.Count + 2,
+                "sea chest entries are T4 picto options plus Lumina and Grandiose catalyst");
+            Chk(pictoEntries.Count == pictoEntries
+                    .Select(e => e["ItemID"]?.ToString()).Distinct(StringComparer.Ordinal).Count(),
+                "sea chest T4 picto options are distinct");
+            long Weight(Newtonsoft.Json.Linq.JObject? e) =>
+                e?["Weight"]?.ToObject<long>() ?? -1;
+            long pictoWeight = pictoEntries.Sum(e => Weight(e));
+            long lumWeight = Weight(lumina);
+            long catWeight = Weight(catalyst);
+            Chk(pictoWeight > 0 && pictoWeight == lumWeight && lumWeight == catWeight,
+                "sea chest T4 picto / Lumina / Grandiose weights are equal (33.33% each)");
+            Chk(pictoEntries.All(e => Weight(e) == 1),
+                "each sea chest T4 picto option carries weight 1");
+        }
+        Chk(E33ModEditor.Core.Loot.RandomizerKit.IsSeaChestLootLevelConfigured(chestDir),
+            "sea chest blueprint CDO overrides loot parameters to a T4 encounter level");
+        Chk(E33ModEditor.Core.Loot.LootSystemFixKit.IsPatched(chestDir),
+            "weighted loot roll loop is fixed (no empty weighted outcomes)");
     }
 
     // Paint Cages are their own randomizer group and must always contain one
@@ -918,6 +1109,10 @@ static int CmdRandoSmoke(string[] args)
         Chk(pcNormal is not null && Newtonsoft.Json.Linq.JToken.DeepEquals(
                 pcNormal, vanillaChests["Chest_SpringMeadows_1"]),
             "Paint Cages alone leave normal chest rows vanilla");
+        Chk(Newtonsoft.Json.Linq.JToken.DeepEquals(
+                DumpChest(pcOnlyDir, E33ModEditor.Core.Loot.RandomizerKit.SeaChestRow),
+                vanillaChests[E33ModEditor.Core.Loot.RandomizerKit.SeaChestRow]),
+            "Chests off leaves sea chests vanilla");
 
         var chestOnlyDir = Path.Combine(EditorPaths.RepoRoot, "work", "mod_randosmoke_chestsonly");
         if (Directory.Exists(chestOnlyDir)) Directory.Delete(chestOnlyDir, true);
@@ -1195,19 +1390,12 @@ static int CmdRandoSmoke(string[] args)
         "Paintress physical defense pins to 975");
     Chk(Near(ScaleOf("MO_Boss_Paintress", "MagicalDefense"), 975),
         "Paintress magical defense pins to 975");
-    // Outgoing-damage multiplier: both story bosses triple their attack scaling
-    // (band x vanilla x 3). Renoir T4 band 1.75-2.05 x vanilla 1.0; Paintress
-    // T3 band 1.55-1.70 x vanilla PATK 1.2 / Mag 1.0.
+    // Outgoing-damage multiplier: story Renoir triples his attack scaling
+    // (band x vanilla x 3). Renoir T4 band 1.75-2.05 x vanilla 1.0.
     {
         var atk = ScaleOf("MM_MirrorRenoir", "PhysicalAttack");
         Chk(atk >= 5.25 - 0.05 && atk <= 6.15 + 0.05,
             $"Monolith Renoir damage tripled (got {atk:0.###})");
-        var patk = ScaleOf("MO_Boss_Paintress", "PhysicalAttack");
-        Chk(patk >= 3.72 - 0.05 && patk <= 4.08 + 0.05,
-            $"Paintress physical damage doubled (got {patk:0.###})");
-        var matk = ScaleOf("MO_Boss_Paintress", "MagicalAttack");
-        Chk(matk >= 3.10 - 0.05 && matk <= 3.40 + 0.05,
-            $"Paintress magic damage doubled (got {matk:0.###})");
     }
     // Act 3 finale trio: absolute effective pins (archetype[99] x staged scaling).
     // Respecced against the current L99 curves: specialist stat = 1.2× the max
@@ -1300,21 +1488,25 @@ static int CmdRandoSmoke(string[] args)
     }
     Chk(Near(ScaleOf("MM_Danseuse_Clone", "Experience"), 0), "Danseuse clone XP stays 0");
     Chk(Near(ScaleOf("SM_Boss_Eveque", "Experience"), 1.5), "Eveque XP follows T1 boss formula");
+    // The Verso's Drafts balloon Gestral is a non-battle row with vanilla
+    // IsBoss=true; its XP/Chroma match the area's Strong regular Nevrons
+    // (Regular archetype ×1.5) instead of the T5 boss payout.
+    Chk(Near(ScaleOf("VD_GestralBalloon", "Experience"), 1.5),
+        "Verso's Drafts balloon Gestral XP matches regular Nevrons");
+    Chk(Near(ScaleOf("VD_GestralBalloon", "Chroma"), 1.5),
+        "Verso's Drafts balloon Gestral Chroma matches regular Nevrons");
     // White-haired Man (scripted story fight) is frozen out of the randomizer:
     // stats stay vanilla. (His fixed 1× Grandiose drop is stamped by the
     // EnemyDrops pass, which this smoke disables; verified via staged dump.)
     Chk(Near(ScaleOf("SC_MirrorRenoir_GustaveEnd", "HP"), 500), "White-haired Man stats stay vanilla");
 
     // Sirene boss: 30% above the Visages Axon's ×21 → ×27.3 on HP/XP/Chroma,
-    // plus the flat +11% on the rolled T3 combat bands (attack band 1.55-1.70
-    // × 1.11 = 1.72-1.89).
+    // plus the flat +11% on the rolled T3 speed band.
     Chk(Near(ScaleOf("SI_Axon_Sirene", "HP"), 1.2 * 27.3), "Sirene boss HP ×27.3 on vanilla 1.2");
     Chk(Near(ScaleOf("SI_Axon_Sirene", "Experience"), 27.3), "Sirene boss XP ×27.3");
     Chk(Near(ScaleOf("SI_Axon_Sirene", "Chroma"), 27.3), "Sirene boss Chroma ×27.3");
     {
-        var atk = ScaleOf("SI_Axon_Sirene", "PhysicalAttack");
         var spd = ScaleOf("SI_Axon_Sirene", "Speed");
-        Chk(atk >= 1.72 - 0.01 && atk <= 1.89 + 0.01, "Sirene boss attack is T3 attack band ×1.11");
         // Speed takes the T3 stat band (1.10-1.25) × the +11% Sirene bonus and
         // then the universal boss ×2 → 2.44-2.78.
         Chk(spd >= 1.10 * 1.11 * 2.0 - 0.01 && spd <= 1.25 * 1.11 * 2.0 + 0.01,
@@ -2605,6 +2797,31 @@ static int CmdRandoSmoke(string[] args)
         Chk(E33ModEditor.Core.Loot.DialogueRewardKit.WeaponCharacter(spread, "Reacheso_1") == "Verso", "Reacheso_1 parses as Verso weapon");
         Chk(E33ModEditor.Core.Loot.DialogueRewardKit.WeaponCharacter(spread, "Deminerim") == "Lune", "Deminerim parses as Lune weapon");
         Chk(E33ModEditor.Core.Loot.DialogueRewardKit.WeaponCharacter(spread, "SoloFighter") == "", "pictos parse as no character");
+        // Gestral Village event grants: Weird Pictos conversion at Jujubree's
+        // merchant dialogue and the gambling quiz's Roulette reward. Both use
+        // non-default shapes (custom CDO property / Reward) and must rewrite to
+        // exact T2 pictos.
+        {
+            var gvGambler = StageBp2("BP_Dialogue_GV_GestralGambler",
+                Path.Combine("Narrative", "Dialogs", "LevelsDialogs", "GestralVillage"));
+            var gvMerchant = StageBp2("BP_Dialog_Merchant_GV_GestralBazar1",
+                Path.Combine("Narrative", "Dialogs", "Merchants_Dialogs"));
+            Chk(E33ModEditor.Core.Loot.DialogueRewardKit.ReadRewardId(gvGambler) == "Roulette",
+                "gestral gambler vanilla grant reads Roulette");
+            Chk(E33ModEditor.Core.Loot.DialogueRewardKit.ReadRewardIds(gvMerchant, "Reward_WeirdPictosConverted")
+                    .Contains("AugmentedAim"),
+                "jujubree weird-pictos vanilla grant reads AugmentedAim");
+            Chk(E33ModEditor.Core.Loot.DialogueRewardKit.PatchRewardId(gvGambler, "Roulette", "Roulette2") == 1,
+                "gestral gambler grant is a single site");
+            Chk(E33ModEditor.Core.Loot.DialogueRewardKit.PatchRewardId(
+                    gvMerchant, "AugmentedAim", "AugmentedAim2", "Reward_WeirdPictosConverted") == 1,
+                "jujubree weird-pictos grant is a single site");
+            Chk(E33ModEditor.Core.Loot.DialogueRewardKit.ReadRewardId(gvGambler) == "Roulette2",
+                "gestral gambler grant rewrites to Roulette2");
+            Chk(E33ModEditor.Core.Loot.DialogueRewardKit.ReadRewardIds(gvMerchant, "Reward_WeirdPictosConverted")
+                    .Contains("AugmentedAim2"),
+                "jujubree weird-pictos grant rewrites to AugmentedAim2");
+        }
         Chk(!E33ModEditor.Core.Loot.RandomizerKit.WeaponAllowedAtTier(spread, "Weapon", "Reacheso_1", 1), "Verso weapon gated out at T1");
         Chk(!E33ModEditor.Core.Loot.RandomizerKit.WeaponAllowedAtTier(spread, "Weapon", "Reacheso_1", 2), "Verso weapon gated out at T2");
         Chk(E33ModEditor.Core.Loot.RandomizerKit.WeaponAllowedAtTier(spread, "Weapon", "Reacheso_1", 3), "Verso weapon allowed at T3");
@@ -3037,6 +3254,201 @@ static int CmdPopupCapSmoke(string[] args)
     return fails == 0 ? 0 : 1;
 }
 
+static int CmdLuminaCapSmoke(string[] args)
+{
+    var dir = Path.Combine(EditorPaths.RepoRoot, "work", "mod_luminacapsmoke");
+    if (Directory.Exists(dir)) Directory.Delete(dir, true);
+    Directory.CreateDirectory(dir);
+    int fails = 0;
+    void Check(bool ok, string what)
+    {
+        Console.WriteLine((ok ? "ok   " : "FAIL ") + what);
+        if (!ok) fails++;
+    }
+
+    int n = LuminaEquipCapKit.Apply(dir, 1, 1);
+    var bp = GameplayTweaksKit.FindAsset(dir, LuminaEquipCapKit.CharacterAssetStem + ".uasset");
+    var ui = GameplayTweaksKit.FindAsset(dir, LuminaEquipCapKit.UiAssetStem + ".uasset");
+    var tile = GameplayTweaksKit.FindAsset(dir, LuminaEquipCapKit.TileAssetStem + ".uasset");
+    Check(bp is not null, "BP_CharacterData staged");
+    Check(ui is not null, "BP_PassiveEffectInstance staged");
+    Check(tile is not null, "WBP_GM_LuminaElementShort staged");
+    Check(n == 5, $"fresh apply reports 5 edits (got {n})");
+    Check(bp is not null && ui is not null && tile is not null
+            && LuminaEquipCapKit.Verify(dir, 1, 1), "cap 1 per level verifies");
+    Check(LuminaEquipCapKit.Verify(dir, 2, 1) == false, "verify rejects the wrong per-level literal");
+    Check(LuminaEquipCapKit.Verify(dir, 1, 3) == false, "verify rejects the wrong level-step literal");
+    Check(LuminaEquipCapKit.VerifyTile(tile!), "forbidden-click deselect patch verifies");
+
+    int n2 = LuminaEquipCapKit.Apply(dir, 2, 1);
+    Check(n2 == 4, $"re-apply updates all four cap literals (got {n2})");
+    Check(LuminaEquipCapKit.Verify(dir, 2, 1), "cap 2 per level verifies after update");
+    Check(LuminaEquipCapKit.Apply(dir, 2, 1) == 0 && LuminaEquipCapKit.Verify(dir, 2, 1),
+        "same-value re-apply is a no-op and stays valid");
+    Check(LuminaEquipCapKit.Verify(dir, 1, 1) == false, "old literal is gone after update");
+
+    int n3 = LuminaEquipCapKit.Apply(dir, 2, 3);
+    Check(n3 == 4, $"re-apply updates all four level-step literals (got {n3})");
+    Check(LuminaEquipCapKit.Verify(dir, 2, 3), "cap 2 per 3 levels verifies after step update");
+    Check(LuminaEquipCapKit.Verify(dir, 2, 1) == false, "old level-step literal is gone after update");
+    Check(LuminaEquipCapKit.Apply(dir, 2, 3) == 0 && LuminaEquipCapKit.Verify(dir, 2, 3),
+        "same-value step re-apply is a no-op and stays valid");
+
+    // Shape spot-checks beyond existence: the guard statements must sit in the
+    // right functions and the added locals must be real TArray-dimension locals.
+    if (bp is not null && ui is not null && tile is not null)
+    {
+        var map = DataTableEditor.Mappings;
+        var bpa = map != null
+            ? new UAssetAPI.UAsset(bp, UAssetAPI.UnrealTypes.EngineVersion.VER_UE5_4, map)
+            : new UAssetAPI.UAsset(bp, UAssetAPI.UnrealTypes.EngineVersion.VER_UE5_4);
+        var ua = map != null
+            ? new UAssetAPI.UAsset(ui, UAssetAPI.UnrealTypes.EngineVersion.VER_UE5_4, map)
+            : new UAssetAPI.UAsset(ui, UAssetAPI.UnrealTypes.EngineVersion.VER_UE5_4);
+
+        UAssetAPI.ExportTypes.FunctionExport Fn(UAssetAPI.UAsset a, string name) =>
+            a.Exports.OfType<UAssetAPI.ExportTypes.FunctionExport>()
+                .First(f => f.ObjectName.ToString() == name);
+
+        bool HasLocalDim1(UAssetAPI.ExportTypes.FunctionExport fn, string name) =>
+            (fn.LoadedProperties ?? Array.Empty<UAssetAPI.FieldTypes.FProperty>())
+                .Any(p => p.Name.ToString() == name
+                    && p.ArrayDim == UAssetAPI.FieldTypes.EArrayDim.TArray
+                    && (p is not UAssetAPI.FieldTypes.FArrayProperty ap
+                        || ap.Inner is null
+                        || ap.Inner.ArrayDim == UAssetAPI.FieldTypes.EArrayDim.TArray));
+
+        var tryFn = Fn(bpa, LuminaEquipCapKit.TryEquipFunction);
+        var eqFn = Fn(bpa, LuminaEquipCapKit.EquipFunction);
+        var setFn = Fn(bpa, LuminaEquipCapKit.SetManualFunction);
+        var uiFn = Fn(ua, LuminaEquipCapKit.UiFunction);
+        Check(HasLocalDim1(tryFn, "E33LuminaCapManual") && HasLocalDim1(tryFn, "E33LuminaCapCount"),
+            "TryEquip adds dim-1 array/int locals");
+        Check(HasLocalDim1(eqFn, "E33LuminaCapManual") && HasLocalDim1(eqFn, "E33LuminaCapCount"),
+            "Equip adds dim-1 array/int locals");
+        Check(HasLocalDim1(setFn, "E33LuminaCapInputCount"), "SetManually adds dim-1 count local");
+        Check(HasLocalDim1(uiFn, "E33LuminaCapManual") && HasLocalDim1(uiFn, "E33LuminaCapCount"),
+            "IsForbidden adds dim-1 array/int locals");
+
+        // New guard statements must be at the front of TryEquip (the entry
+        // out-call, length let, cap jump, Successful=false, return).
+        Check(tryFn.ScriptBytecode![0] is UAssetAPI.Kismet.Bytecode.Expressions.EX_LocalVirtualFunction lv
+                && lv.VirtualFunctionName.ToString() == "GetManuallyEquippedPassiveEffects",
+            "TryEquip starts with GetManuallyEquippedPassiveEffects");
+        Check(tryFn.ScriptBytecode!.Any(s => s is UAssetAPI.Kismet.Bytecode.Expressions.EX_LetBool lb
+                && lb.AssignmentExpression is UAssetAPI.Kismet.Bytecode.Expressions.EX_False),
+            "TryEquip retains the Successful=false failure branch");
+        // Equip guard sits between the CanEquip LetBool and its JumpIfNot.
+        int canEquipIdx = eqFn.ScriptBytecode!.ToList().FindIndex(s => s is UAssetAPI.Kismet.Bytecode.Expressions.EX_LetBool lb
+            && lb.VariableExpression is UAssetAPI.Kismet.Bytecode.Expressions.EX_LocalVariable lv2
+            && lv2.Variable?.New?.Path?[0].ToString() == "CallFunc_CanEquipLuminaPassive_ReturnValue");
+        Check(canEquipIdx >= 0
+                && eqFn.ScriptBytecode![canEquipIdx + 1] is UAssetAPI.Kismet.Bytecode.Expressions.EX_JumpIfNot
+                && eqFn.ScriptBytecode!.Skip(canEquipIdx + 1).Take(6)
+                    .Any(s => s is UAssetAPI.Kismet.Bytecode.Expressions.EX_LocalVirtualFunction lv3
+                        && lv3.VirtualFunctionName.ToString() == "GetManuallyEquippedPassiveEffects"),
+            "Equip guard is inserted after CanEquipLuminaPassive");
+        // The guard must skip its return while under the cap: JumpIfNot jumps
+        // on false, so the condition has to be count >= cap (GreaterEqual).
+        var equipCalls = new List<string>();
+        MayhemFixKit.Walk(eqFn.ScriptBytecode!, e =>
+        {
+            if (e is UAssetAPI.Kismet.Bytecode.Expressions.EX_CallMath cm
+                && cm.StackNode is { } sn && sn.IsImport())
+                equipCalls.Add(sn.ToImport(bpa).ObjectName.ToString());
+        });
+        Check(equipCalls.Contains("GreaterEqual_IntInt") && equipCalls.Contains("Divide_IntInt")
+                && !equipCalls.Contains("Less_IntInt"),
+            "Equip guard skips only below the cap (GreaterEqual + Divide + JumpIfNot)");
+        // SetManually truncates via Array_Resize before vanilla's first statement.
+        Check(setFn.ScriptBytecode!.Take(3).Any(s => s is UAssetAPI.Kismet.Bytecode.Expressions.EX_Context c
+                && c.ContextExpression is UAssetAPI.Kismet.Bytecode.Expressions.EX_FinalFunction ff
+                && ff.StackNode is { } sn && sn.IsImport()
+                && sn.ToImport(bpa).ObjectName.ToString() == "Array_Resize"),
+            "SetManually prepends the Array_Resize cap");
+        // IsForbidden OR restructured: equipped stays first, BooleanAND of
+        // affordability and under-cap second. Inspect nested CallMath names.
+        var names = new List<string>();
+        MayhemFixKit.Walk(uiFn.ScriptBytecode!, e =>
+        {
+            if (e is UAssetAPI.Kismet.Bytecode.Expressions.EX_CallMath cm
+                && cm.StackNode is { } sn && sn.IsImport())
+                names.Add(sn.ToImport(ua).ObjectName.ToString());
+        });
+        Check(names.Contains("BooleanAND") && names.Contains("Less_IntInt")
+                && names.Contains("Multiply_IntInt") && names.Contains("Divide_IntInt"),
+            "IsForbidden carries the count-cap BooleanAND path");
+    }
+
+    // GameplayTweaksKit integration: settings JSON round-trip, and the cap must
+    // stage BP_CharacterData by itself (no Lumina-per-level / attribute / AP
+    // edit) and disappear again on revert to vanilla.
+    var vanilla = new GameplayTweaksKit.Settings
+    {
+        LevelCap = GameplayTweaksKit.VanillaLevelCap,
+        LuminaPerLevel = GameplayTweaksKit.VanillaLuminaPerLevel,
+        AttributePointsPerLevel = GameplayTweaksKit.VanillaAttributePointsPerLevel,
+        MaxGradientCharges = GameplayTweaksKit.VanillaMaxGradientCharges,
+        BurnMultiplier = GameplayTweaksKit.VanillaBurnMultiplier,
+        BurnPlayerScale = GameplayTweaksKit.VanillaBurnPlayerScale,
+        BurnDuration = GameplayTweaksKit.VanillaBurnDuration,
+        BurnTailOff = GameplayTweaksKit.VanillaBurnTailOff,
+        CritRateDamageScaling = false,
+        CritDamageIncrease = GameplayTweaksKit.VanillaCritDamageIncrease,
+        DisableTutorials = false,
+        MaskKeeperFullMoveset = false,
+        SireneFullMoveset = false,
+        LimitEquippedLuminas = false,
+        LimitPictoPopups = false,
+        PictoPopupCap = GameplayTweaksKit.MinPictoPopupCap,
+    };
+    Check(vanilla.IsVanilla, "vanilla settings object is vanilla");
+    Check(new GameplayTweaksKit.Settings().LimitEquippedLuminas
+            && new GameplayTweaksKit.Settings().EquippedLuminasPerLevel == 1
+            && new GameplayTweaksKit.Settings().EquippedLuminasLevelStep == 2,
+        "default settings cap equipped Luminas at 1 per 2 levels");
+    var capOnly = vanilla.ToJson();
+    capOnly[nameof(GameplayTweaksKit.Settings.LimitEquippedLuminas)] = true;
+    capOnly[nameof(GameplayTweaksKit.Settings.EquippedLuminasPerLevel)] = 7;
+    capOnly[nameof(GameplayTweaksKit.Settings.EquippedLuminasLevelStep)] = 3;
+    var roundTrip = new GameplayTweaksKit.Settings();
+    roundTrip.FromJson(capOnly);
+    Check(roundTrip.LimitEquippedLuminas && roundTrip.EquippedLuminasPerLevel == 7
+            && roundTrip.EquippedLuminasLevelStep == 3,
+        "GameplayTweaksKit settings JSON round-trips the Lumina cap");
+    Check(!roundTrip.IsVanilla && roundTrip.NeedsEquippedLuminaCap,
+        "enabled Lumina cap makes the tweak non-vanilla");
+
+    var onlyDir = Path.Combine(EditorPaths.RepoRoot, "work", "mod_luminacaponly");
+    if (Directory.Exists(onlyDir)) Directory.Delete(onlyDir, true);
+    Directory.CreateDirectory(onlyDir);
+    var capOnlySettings = new GameplayTweaksKit.Settings();
+    capOnlySettings.FromJson(capOnly);
+    capOnlySettings.EquippedLuminasPerLevel = 1;
+    capOnlySettings.EquippedLuminasLevelStep = 3;
+    GameplayTweaksKit.Apply(onlyDir, capOnlySettings);
+    Check(LuminaEquipCapKit.Verify(onlyDir, 1, 3),
+        "cap-only tweak stages BP_CharacterData + BP_PassiveEffectInstance");
+    Check(GameplayTweaksKit.HasLeftoverAssets(onlyDir),
+        "HasLeftoverAssets sees the cap-staged assets");
+    // Pack order: MightScalingKit runs after GameplayTweaksKit against the same
+    // staged BP_CharacterData. Make sure both survive the shared round-trip.
+    MightScalingKit.Apply(onlyDir);
+    MightScalingKit.Verify(onlyDir);
+    Check(LuminaEquipCapKit.Verify(onlyDir, 1, 3),
+        "cap guards survive MightScalingKit editing the same BP_CharacterData");
+    GameplayTweaksKit.Apply(onlyDir, vanilla);
+    Check(!LuminaEquipCapKit.Verify(onlyDir, 1, 3)
+            && GameplayTweaksKit.FindAsset(onlyDir, LuminaEquipCapKit.CharacterAssetStem + ".uasset") is null
+            && GameplayTweaksKit.FindAsset(onlyDir, LuminaEquipCapKit.UiAssetStem + ".uasset") is null
+            && GameplayTweaksKit.FindAsset(onlyDir, LuminaEquipCapKit.TileAssetStem + ".uasset") is null
+            && !GameplayTweaksKit.HasLeftoverAssets(onlyDir),
+        "revert to vanilla removes cap assets cleanly");
+
+    Console.WriteLine(fails == 0 ? "lumina-cap-smoke OK" : $"lumina-cap-smoke FAILED ({fails})");
+    return fails == 0 ? 0 : 1;
+}
+
 static int CmdTweaksSmoke(string[] args)
 {
     var dir = Path.Combine(EditorPaths.RepoRoot, "work", "mod_tweakssmoke");
@@ -3052,6 +3464,9 @@ static int CmdTweaksSmoke(string[] args)
         LevelCap = 250,
         AttributePointsPerLevel = 2,
         LuminaPerLevel = 2,
+        LimitEquippedLuminas = true,
+        EquippedLuminasPerLevel = 1,
+        EquippedLuminasLevelStep = 1,
         DodgeWindow = 0.165,
         ParryWindow = 0.1125,
         TightenDefenseWindows = true,
@@ -3235,6 +3650,16 @@ static int CmdTweaksSmoke(string[] args)
     }
     Console.WriteLine($"popup cap: passive/picto cards capped at {s.PictoPopupCap}");
 
+    // Equipped Lumina cap: composes with the Lumina-per-level patch in the same
+    // BP_CharacterData asset and stages BP_PassiveEffectInstance for the menu.
+    if (!LuminaEquipCapKit.Verify(dir, s.EquippedLuminasPerLevel, s.EquippedLuminasLevelStep))
+    {
+        Console.Error.WriteLine("tweaks-smoke FAILED: equipped Lumina cap missing or malformed");
+        return 1;
+    }
+    Console.WriteLine(
+        $"equipped Lumina cap: {s.EquippedLuminasPerLevel} per {s.EquippedLuminasLevelStep} character level(s) (manual Lumina only)");
+
     // Revert parity: a fully-vanilla settings object must delete the attribute
     // tables and the patched widget, and HasLeftoverAssets must still see them so
     // the GUI does not bail out with "no changes detected" and ship them stale.
@@ -3247,7 +3672,9 @@ static int CmdTweaksSmoke(string[] args)
                        "DT_Balancing_BattleDifficultySettings",
                        "BP_TutorialSystemComponent",
                        AutoPictoMasteryKit.ControllerAsset,
-                       PictoPopupCapKit.AssetStem };
+                       PictoPopupCapKit.AssetStem,
+                       LuminaEquipCapKit.UiAssetStem,
+                       LuminaEquipCapKit.TileAssetStem };
     if (Array.TrueForAll(name, x => GameplayTweaksKit.FindAsset(dir, x + ".uasset") != null)
         && !GameplayTweaksKit.HasLeftoverAssets(dir))
     {
@@ -3269,6 +3696,7 @@ static int CmdTweaksSmoke(string[] args)
         DisableTutorials = false,
         MaskKeeperFullMoveset = false,
         SireneFullMoveset = false,
+        LimitEquippedLuminas = false,
         LimitPictoPopups = false,
         PictoPopupCap = GameplayTweaksKit.MinPictoPopupCap,
     };
@@ -3303,6 +3731,7 @@ static int CmdTweaksSmoke(string[] args)
         DisableTutorials = false,
         MaskKeeperFullMoveset = false,
         SireneFullMoveset = false,
+        LimitEquippedLuminas = false,
         LimitPictoPopups = false,
         PictoPopupCap = GameplayTweaksKit.MinPictoPopupCap,
     };
@@ -3640,9 +4069,31 @@ static int CmdLevelCapSmoke(string[] args)
         var xpPath = GameplayTweaksKit.FindAsset(dir, "DT_jRPG_Levels.uasset")
             ?? throw new FileNotFoundException("DT_jRPG_Levels");
         var xpEd = new DataTableEditor(xpPath);
+        int RowXp(string level)
+        {
+            if (!xpEd.TryGetRow(level, out var row)) return -1;
+            return xpEd.DumpRow(row)["ExperienceNeededToReachThisLevel"]?.ToObject<int>() ?? -1;
+        }
+        Check(xpEd.HasRow("99") && RowXp("99") == 33_333_333, "DT_jRPG_Levels keeps L99 at 33,333,333");
         Check(xpEd.HasRow("333"), "DT_jRPG_Levels has row 333");
         Check(xpEd.HasRow("1000"), "DT_jRPG_Levels has row 1000");
         Check(!xpEd.HasRow("1001"), "DT_jRPG_Levels stops at row 1000");
+        Check(RowXp("100") == 33_521_708, $"DT_jRPG_Levels L100 = 33,521,708 (got {RowXp("100")})");
+        Check(RowXp("150") == 44_432_020, $"DT_jRPG_Levels L150 = 44,432,020 (got {RowXp("150")})");
+        Check(RowXp("222") == 66_666_666, $"DT_jRPG_Levels L222 = 66,666,666 (got {RowXp("222")})");
+        Check(RowXp("250") == 100_051_936, $"DT_jRPG_Levels L250 = 100,051,936 (got {RowXp("250")})");
+        Check(RowXp("300") == 206_574_567, $"DT_jRPG_Levels L300 = 206,574,567 (got {RowXp("300")})");
+        Check(RowXp("333") == 333_333_333, $"DT_jRPG_Levels L333 = 333,333,333 (got {RowXp("333")})");
+        Check(RowXp("1000") == 333_333_333, $"DT_jRPG_Levels L1000 caps at 333,333,333 (got {RowXp("1000")})");
+        bool monotonic = true;
+        int prevXp = RowXp("99");
+        for (int lvl = 100; lvl <= 333; lvl++)
+        {
+            var cur = RowXp(lvl.ToString());
+            if (cur <= prevXp || cur != GameplayTweaksKit.XpNeededForLevel(lvl)) monotonic = false;
+            prevXp = cur;
+        }
+        Check(monotonic, "DT_jRPG_Levels XP ramps strictly and matches XpNeededForLevel 100-333");
 
         foreach (var curveName in new[]
                  {
@@ -5040,6 +5491,8 @@ static IEnumerable<string> CdoLeaves(UAssetAPI.UAsset u, UAssetAPI.PropertyTypes
             yield return $"vec=({v.Value.X},{v.Value.Y},{v.Value.Z})"; break;
         case UAssetAPI.PropertyTypes.Structs.RotatorPropertyData r:
             yield return $"rot=(p{r.Value.Pitch},y{r.Value.Yaw},r{r.Value.Roll})"; break;
+        case UAssetAPI.PropertyTypes.Structs.GuidPropertyData g:
+            yield return "guid=" + g.Value.ToString("D"); break;
         case UAssetAPI.PropertyTypes.Objects.NamePropertyData nm:
             yield return "name=" + nm.Value; break;
         case UAssetAPI.PropertyTypes.Objects.IntPropertyData i:
@@ -5181,11 +5634,17 @@ static int CmdPictosSmoke(string[] args)
     var variants = PictosMagnitudeKit.Inject(dir, copyTables: false);
     var special = SpecialPictosKit.Apply(dir);
     Console.WriteLine("special pictos injected " + special);
+    var unlucky = UnluckyMarkKit.Apply(dir);
+    Console.WriteLine("unlucky mark injected " + unlucky);
+    var batch15 = Pictos15Registry.ApplyAll(dir, Console.WriteLine);
+    Console.WriteLine("1.5 batch pictos injected " + batch15);
     CutPictosKit.Apply(dir);
     BombPictosKit.Apply(dir);
     ReviveDebuffKit.Apply(dir);
     CleanseTweakKit.Apply(dir);
     PictoTagKit.Apply(dir);
+    Picto15Batch09Kit.ApplyLateHooks(dir);
+    Pictos15Registry.VerifyAll(dir, Check);
     WeaponEffectsCreateKit.Reload();
     var wep = WeaponEffectsCreateKit.Inject(dir, copyTables: false);
     Console.WriteLine("weapon effects injected " + wep);
@@ -5523,6 +5982,60 @@ static int CmdPictosSmoke(string[] args)
         }
     }
 
+    // 0c) Unlucky Mark: a normal Skill must cost EXACTLY 13 AP (equality,
+    //     not <=), and the copied skill-type gate + Mark application stay.
+    {
+        var umPe = Newtonsoft.Json.Linq.JObject.Parse(new DataTableEditor(peSmoke).Dump());
+        Check((int?)umPe[UnluckyMarkKit.Id]?["LuminaCost"] == UnluckyMarkKit.LuminaCost,
+            "Unlucky Mark carries its lumina cost");
+        var umBuffs = umPe[UnluckyMarkKit.Id]?["BattleBuffs"];
+        Check(umBuffs is Newtonsoft.Json.Linq.JArray umb && umb.Count == 1
+            && umb[0].ToString().Contains("BP_LU_" + UnluckyMarkKit.Id, StringComparison.Ordinal),
+            "Unlucky Mark points at its cloned passive BP");
+        var umBp = PictosCreateKit.FindAsset(dir, "BP_LU_" + UnluckyMarkKit.Id + ".uasset");
+        Check(umBp is not null, "Unlucky Mark BP written");
+        if (umBp is not null)
+        {
+            var ua = Open(umBp);
+            int eq13 = 0, leCalls = 0, skillGate = 0;
+            foreach (var fn in ua.Exports.OfType<UAssetAPI.ExportTypes.FunctionExport>())
+                foreach (var stmt in fn.ScriptBytecode ?? Array.Empty<UAssetAPI.Kismet.Bytecode.KismetExpression>())
+                    MayhemFixKit.Walk(new[] { stmt }, e =>
+                    {
+                        if (e is not UAssetAPI.Kismet.Bytecode.Expressions.EX_CallMath cm
+                            || !cm.StackNode.IsImport()) return;
+                        var fnName = cm.StackNode.ToImport(ua).ObjectName.ToString();
+                        if (fnName == "LessEqual_IntInt") leCalls++;
+                        if (fnName == "EqualEqual_IntInt"
+                            && cm.Parameters.Length == 2
+                            && cm.Parameters[0] is UAssetAPI.Kismet.Bytecode.Expressions.EX_LocalVariable lv
+                            && PartyFiveKit.FieldName(lv.Variable) == "CallFunc_GetSkillCost_ReturnValue"
+                            && cm.Parameters[1] is UAssetAPI.Kismet.Bytecode.Expressions.EX_IntConst ic
+                            && ic.Value == UnluckyMarkKit.ApCost)
+                            eq13++;
+                        if (fnName == "EqualEqual_ByteByte"
+                            && cm.Parameters.Length == 2
+                            && cm.Parameters[1] is UAssetAPI.Kismet.Bytecode.Expressions.EX_ByteConst bc
+                            && bc.Value == 1)
+                            skillGate++;
+                    });
+            Check(eq13 == 1, "Unlucky Mark checks GetSkillCost() == 13");
+            Check(leCalls == 0, "Unlucky Mark has no <= skill-cost comparison");
+            Check(skillGate == 1, "Unlucky Mark keeps the normal-Skill (SkillType == 1) gate");
+            var umText = Text(Path.ChangeExtension(umBp, ".uexp")) + Text(umBp);
+            Check(!umText.Contains("InflictMarkIfLess4Ap", StringComparison.Ordinal)
+                && !umText.Contains("less than 4 AP", StringComparison.Ordinal),
+                "Unlucky Mark drops the cheap-skill donor text");
+        }
+        var umDef = Newtonsoft.Json.Linq.JObject.Parse(new DataTableEditor(
+            PictosCreateKit.FindAsset(dir, "DT_PictosDefinitions.uasset")!).Dump());
+        Check((float?)umDef[UnluckyMarkKit.Id]?["BaseStatMultipliers"]
+                ?["E_jRPG_StatType::NewEnumerator7"] == 1.0f
+            && (float?)umDef[UnluckyMarkKit.Id]?["BaseStatMultipliers"]
+                ?["E_jRPG_StatType::NewEnumerator6"] == 1.0f,
+            "Unlucky Mark grants Speed 1.0 / Crit 1.0");
+    }
+
     // 1) every painter clone converts to its intended element.
     //    Sources are opened first so dependency schemas stay resolvable for
     //    the renamed clones (same mechanism the kits rely on).
@@ -5562,6 +6075,8 @@ static int CmdPictosSmoke(string[] args)
     {
         ("AutoBerserk", "BP_BattleBuff_Berserk", "BP_BattleBuff_Speed"),
         ("AutoBlight", "BP_BattleBuff_Blight", "BP_BattleBuff_Speed"),
+        ("AutoDizzy", "BP_BattleBuff_Dizzy", "BP_BattleBuff_Speed"),
+        ("AutoExhaust", "BP_BattleBuff_Exhaust", "BP_BattleBuff_Speed"),
         ("SosCurse", "BP_BattleBuff_Cursed", "BP_BattleBuff_Powerful_125"),
         ("SosBerserk", "BP_BattleBuff_Berserk", "BP_BattleBuff_Powerful_125"),
         ("SosBlight", "BP_BattleBuff_Blight", "BP_BattleBuff_Powerful_125"),
@@ -5734,7 +6249,9 @@ static int CmdPictosSmoke(string[] args)
     var items = new DataTableEditor(itemsPath);
     Check(items.HasRow("PainterConv_Fire"), "item row PainterConv_Fire");
     Check(items.HasRow("BerserkPower1") && items.HasRow("BlightedPower3"), "item rows for powers");
-    Check(items.HasRow("AutoBerserk") && items.HasRow("SosCurse"), "item rows for auto/sos swaps");
+    Check(items.HasRow("AutoBerserk") && items.HasRow("AutoDizzy")
+        && items.HasRow("AutoExhaust") && items.HasRow("SosCurse"),
+        "item rows for auto/sos swaps");
     Check(items.HasRow("ReviveWithCurse") && items.HasRow("CursingDeath"), "item rows for revive/death swaps");
     var iconPath = PictosCreateKit.FindAsset(dir, "DT_PictoIcons.uasset");
     Check(iconPath is not null, "DT_PictoIcons staged");
@@ -5768,6 +6285,7 @@ static int CmdPictosSmoke(string[] args)
                  ("ParryHelper", 5), ("ParryHelper2", 10), ("ParryHelper3", 15),
                  ("LongerDodge", 5), ("Dodger2", 10), ("Dodger3", 15),
                  ("AutoCurse", 10), ("AutoBerserk", 10), ("AutoBlight", 10),
+                 ("AutoDizzy", 10), ("AutoExhaust", 10),
                  ("OverPowered", 33),
                  ("BurnOnHit1", 1), ("BurnOnHit2", 3), ("BurnOnHit3", 5),
                  ("BurnOnHit4", 10), ("BurnOnHit5", 15),
@@ -7141,7 +7659,7 @@ static int CmdSaveStageRebuild(string[] args)
         foreach (var p in bps)
         {
             Console.WriteLine(Path.GetFileNameWithoutExtension(p));
-            foreach (var prop in new[] { "Reward", "RewardOnCompletion", "Rewards" })
+            foreach (var prop in new[] { "Reward", "RewardOnCompletion", "Reward_WeirdPictosConverted", "Rewards" })
                 foreach (var id in E33ModEditor.Core.Loot.DialogueRewardKit.ReadRewardIds(p, prop))
                     Console.WriteLine($"   {prop}: {id}");
         }
@@ -7263,7 +7781,9 @@ static E33ModEditor.Core.Loot.LootCatalog NewLootCatalogWithExtras()
             .Concat(E33ModEditor.Core.PictosCreateKit.HitBurn.Select(p => (p.Id, p.DisplayName)))
             .Concat(E33ModEditor.Core.PictosMagnitudeKit.Variants.Select(p => (p.Id, p.DisplayName)))
             .Concat(BombPictosKit.CreatedPictos)
-                .Concat(ReviveDebuffKit.CreatedPictos));
+                .Concat(ReviveDebuffKit.CreatedPictos)
+                .Concat(UnluckyMarkKit.CreatedPictos)
+                .Concat(Pictos15Registry.CreatedPictos));
     return catalog;
 }
 
@@ -10646,7 +11166,7 @@ static int CmdBattleGroups(string[] args)
     var modDir = Path.GetFullPath(GetOption(args, "--mod-dir")
         ?? Path.Combine(EditorPaths.RepoRoot, "work", "mod"));
     Directory.CreateDirectory(modDir);
-    int max = int.TryParse(GetOption(args, "--max"), out var m) ? m : 5;
+    int max = int.TryParse(GetOption(args, "--max"), out var m) ? m : 7;
     double chance = double.TryParse(GetOption(args, "--chance"),
         System.Globalization.NumberStyles.Float,
         System.Globalization.CultureInfo.InvariantCulture, out var c) ? c : 50;
@@ -10656,6 +11176,7 @@ static int CmdBattleGroups(string[] args)
     var s = new RandomizerKit.Settings
     {
         BattleGroups = true,
+        RandomBattles = false,
         MaxEnemiesPerBattle = max,
         ExtraEnemiesChance = chance,
         BattleGroupsAreaPrefix = GetOption(args, "--area") ?? "",
@@ -10688,6 +11209,7 @@ static int CmdBattleGroupsSmoke(string[] args)
     var settings = new RandomizerKit.Settings
     {
         BattleGroups = true,
+        RandomBattles = false,
         MaxEnemiesPerBattle = capacity,
         ExtraEnemiesChance = 100,
         ShuffleBattleRosters = true,
@@ -10758,8 +11280,8 @@ static int CmdBattleGroupsSmoke(string[] args)
         {
             Chests = false, PaintCages = false, EnemyDrops = false, Merchants = false,
             WeaponPassives = false, MonsterStats = false, WeaponStats = false,
-            BattleGroups = true, MaxEnemiesPerBattle = capacity, ExtraEnemiesChance = 100,
-            ShuffleBattleRosters = true, Seed = 20261028,
+            BattleGroups = true, RandomBattles = false, MaxEnemiesPerBattle = capacity,
+            ExtraEnemiesChance = 100, ShuffleBattleRosters = true, Seed = 20261028,
         };
         int randoEdits = RandomizerKit.Apply(onlyGroupsDir, onlyGroups, catalog, null);
         BattleGroupKit.VerifyCapacity(onlyGroupsDir, capacity, m => Console.WriteLine(m));
@@ -10782,8 +11304,7 @@ static int CmdRandomBattles(string[] args)
     var modDir = Path.GetFullPath(GetOption(args, "--mod-dir")
         ?? Path.Combine(EditorPaths.RepoRoot, "work", "mod"));
     Directory.CreateDirectory(modDir);
-    int max = int.TryParse(GetOption(args, "--max"), out var m) ? m : 5;
-    int variants = int.TryParse(GetOption(args, "--variants"), out var v) ? v : 3;
+    int max = int.TryParse(GetOption(args, "--max"), out var m) ? m : 7;
     double chance = double.TryParse(GetOption(args, "--chance"),
         System.Globalization.NumberStyles.Float,
         System.Globalization.CultureInfo.InvariantCulture, out var c) ? c : 50;
@@ -10794,7 +11315,7 @@ static int CmdRandomBattles(string[] args)
     {
         RandomBattles = true,
         MaxEnemiesPerBattle = max,
-        BattleVariants = variants,
+        BattleVariants = BattleGroupKit.ExtraVariantCount,
         ExtraEnemiesChance = chance,
         BattleGroupsAreaPrefix = GetOption(args, "--area") ?? "",
     };
@@ -10821,14 +11342,46 @@ static int CmdRandomBattlesSmoke(string[] args)
     }
 
     var catalog = new LootCatalog();
+    var bossFlags = JObject.Parse(File.ReadAllText(
+            Path.Combine(EditorPaths.RepoRoot, "work", "enemies.json")))
+        .Properties()
+        .Where(p => p.Value is JObject o && o.Value<bool?>("IsBoss") is bool)
+        .ToDictionary(p => p.Name, p => p.Value.Value<bool>("IsBoss"), StringComparer.Ordinal);
+    bool IsBossEnemyId(string id)
+    {
+        var baseId = id;
+        foreach (var p in new[] { "WMV_", "T5_", "BV_" })
+            if (baseId.StartsWith(p, StringComparison.Ordinal)) { baseId = baseId[p.Length..]; break; }
+        if (baseId == "RD_Creation") return false;
+        return bossFlags.TryGetValue(baseId, out var isBoss) && isBoss;
+    }
+    string[] blockedPrefixes = { "GA_", "GV_", "EN_", "LU_Act1_", "CAMP_", "FC_", "SL_", "DarkGestralArena_" };
+    bool IsBlockedRow(string id) =>
+        id == "Portier_DoorSoul"
+        || blockedPrefixes.Any(p => id.StartsWith(p, StringComparison.Ordinal));
+
     var settings = new RandomizerKit.Settings
     {
         RandomBattles = true,
-        MaxEnemiesPerBattle = 5,
-        BattleVariants = 3,
+        MaxEnemiesPerBattle = 7,
+        BattleVariants = BattleGroupKit.ExtraVariantCount,
         ExtraEnemiesChance = 100,
         ShuffleBattleRosters = true,
     };
+
+    static List<string> EnemyNamesOf(DataTableEditor ed, string rowId)
+    {
+        var row = ed.Table.Table.Data.FirstOrDefault(r =>
+            DataTableEditor.CleanName(r.Name) == rowId);
+        if (row?.Value is null) return new List<string>();
+        if (row.Value.FirstOrDefault(p => DataTableEditor.CleanName(p.Name) == "Enemies")
+            is not UAssetAPI.PropertyTypes.Objects.MapPropertyData emap)
+            return new List<string>();
+        return emap.Value.Values.OfType<UAssetAPI.PropertyTypes.Structs.StructPropertyData>()
+            .Select(v => v.Value.OfType<UAssetAPI.PropertyTypes.Objects.NamePropertyData>()
+                .FirstOrDefault(p => DataTableEditor.CleanName(p.Name) == "RowName")?.Value?.ToString() ?? "")
+            .Where(x => x.Length > 0).ToList();
+    }
 
     try
     {
@@ -10858,6 +11411,127 @@ static int CmdRandomBattlesSmoke(string[] args)
             int variants = ed.Table.Table.Data.Count(r =>
                 DataTableEditor.CleanName(r.Name).StartsWith(BattleGroupKit.VariantPrefix, StringComparison.Ordinal));
             Check(variants > 0, $"{variants} runtime variant row(s) created");
+            Check(ed.Table.Table.Data.Any(r =>
+                    DataTableEditor.CleanName(r.Name) == "YF_Gault*1"),
+                "base YF_Gault*1 row still exists");
+
+            var representativeCases = new (string Row, string[] Required)[]
+            {
+                ("YF_Gault*1", new[] { "YF_GaultA" }),
+                ("ML_Troubadour*1_Ramasseur*2", new[] { "ML_Ramasseur_Gold" }),
+                ("RD_Echassier*1_Boucheclier*1_Benisseur*1",
+                    new[] { "RD_Benisseur", "RD_Boucheclier" }),
+                ("L_LumiereCitizenGunSword_Female*1_GunSwordFemale*1_MageFemale*1",
+                    new[] { "L_LumiereCitizen_Fleuret_Female" }),
+            };
+            foreach (var (baseRow, required) in representativeCases)
+            {
+                if (!ed.HasRow(baseRow)) continue;
+                var family = new List<string> { baseRow };
+                for (int i = 1; i <= BattleGroupKit.ExtraVariantCount; i++)
+                    family.Add($"{BattleGroupKit.VariantPrefix}{baseRow}_r{i}");
+                bool complete = family.All(ed.HasRow);
+                Check(complete, $"{baseRow} has {BattleGroupKit.VariantFamilySize} rosters (base + {BattleGroupKit.ExtraVariantCount})");
+
+                string baseEnemy = EnemyNamesOf(ed, baseRow).FirstOrDefault() ?? "";
+                int tier = baseEnemy.Length > 0 ? BattleGroupKit.TierOfEnemy(baseEnemy, catalog) : 1;
+                int cap = Math.Min(BattleGroupKit.TierMax(tier),
+                    Math.Clamp(settings.MaxEnemiesPerBattle, 1, BattleGroupKit.FieldCapacity));
+                bool repsOk = true, sizeOk = true;
+                foreach (var member in family.Where(ed.HasRow))
+                {
+                    var roster = EnemyNamesOf(ed, member);
+                    if (roster.Count == 0 || roster.Count > Math.Max(cap, required.Length)) sizeOk = false;
+                    foreach (var req in required)
+                        if (!roster.Contains(req, StringComparer.Ordinal)) repsOk = false;
+                }
+                Check(repsOk, $"{baseRow}: every roster keeps [{string.Join(", ", required)}]");
+                Check(sizeOk, $"{baseRow}: every roster respects its T{tier} cap ({cap})");
+            }
+
+            // Whole-table sanity: no runtime roster is empty or over the T5 cap.
+            int badVariants = 0;
+            foreach (var row in ed.Table.Table.Data)
+            {
+                var id = DataTableEditor.CleanName(row.Name);
+                if (!id.StartsWith(BattleGroupKit.VariantPrefix, StringComparison.Ordinal)) continue;
+                int n = EnemyNamesOf(ed, id).Count;
+                if (n == 0 || n > BattleGroupKit.TierMax(5)) badVariants++;
+            }
+            Check(badVariants == 0, $"all runtime variants have 1..7 enemies ({badVariants} bad)");
+
+            bool HasFamily(DataTableEditor table, string baseId) =>
+                table.HasRow($"{BattleGroupKit.VariantPrefix}{baseId}_r1");
+            int blockedFamilies = 0, bossInGenerated = 0;
+            foreach (var row in ed.Table.Table.Data)
+            {
+                var id = DataTableEditor.CleanName(row.Name);
+                if (id.StartsWith(BattleGroupKit.VariantPrefix, StringComparison.Ordinal)) continue;
+                if (!HasFamily(ed, id)) continue;
+                if (IsBlockedRow(id)) blockedFamilies++;
+                foreach (var memberId in new[] { id }
+                             .Concat(Enumerable.Range(1, BattleGroupKit.ExtraVariantCount)
+                                 .Select(i => $"{BattleGroupKit.VariantPrefix}{id}_r{i}"))
+                             .Where(ed.HasRow))
+                {
+                    foreach (var enemy in EnemyNamesOf(ed, memberId))
+                        if (IsBossEnemyId(enemy) || IsBlockedRow(enemy))
+                            bossInGenerated++;
+                }
+            }
+            Check(blockedFamilies == 0,
+                $"no variants created for no-random-encounter areas ({blockedFamilies} bad)");
+            Check(bossInGenerated == 0,
+                $"no generated roster contains a boss or blocked-area creature ({bossInGenerated} bad)");
+
+            var excludedFamilies = new[]
+            {
+                "GA_GestralChad", "GA_GestralSumo", "GV_Sciel*1", "EN_Francois",
+                "LU_Act1_PunchingBall", "CAMP_PunchingBall", "GA_GestralTall",
+                "FC_ChalierSword*1", "SL_Sapling_CrushingWalls_0", "Portier_DoorSoul",
+                "DarkGestralArena_Round1", "L_Creation", "L_Aberration*2_Creation*1",
+                "FB_DuallisteR*1", "SI_Glissando*1", "GO_Bourgeon*1", "CFH_Bourgeon",
+                "ML_Eveque*1", "ML_PotatoBagBoss*1_Mage*2", "CP_Glaise*1", "FinalBossVerso",
+            };
+            var stillFamily = excludedFamilies.Where(x => HasFamily(ed, x)).ToList();
+            Check(stillFamily.Count == 0,
+                "blocked/boss rows have no variant family" +
+                (stillFamily.Count > 0 ? " (leaked: " + string.Join(", ", stillFamily) + ")" : ""));
+            Check(HasFamily(ed, "RD_Creation*2")
+                  && Enumerable.Range(1, BattleGroupKit.ExtraVariantCount)
+                      .All(i => EnemyNamesOf(ed, $"{BattleGroupKit.VariantPrefix}RD_Creation*2_r{i}")
+                          .Contains("RD_Creation")),
+                "RD_Creation*2 stays eligible and keeps Creation in every roster");
+            Check(HasFamily(ed, "CC_Cruler*1Bruler*1"),
+                "Coastal Cave Cruler/Bruler row remains eligible (not the Chromatic Hexga cave)");
+        }
+
+        var wmPath = FileCopy.FindUnder(dir, "DT_WorldMap_Encounters.uasset");
+        Check(wmPath is not null, "DT_WorldMap_Encounters staged");
+        if (wmPath is not null)
+        {
+            var wmEd = new DataTableEditor(wmPath);
+            bool HasWmFamily(string baseId) =>
+                wmEd.HasRow($"{BattleGroupKit.VariantPrefix}{baseId}_r1");
+            var bossWorldRows = new[]
+            {
+                "WM_GrossTete", "WM_Serpenphare", "WM_Sprong", "WM_EvequeIce_Alpha",
+                "WM_Bruler_Alpha", "WM_CultistFlying_Alpha", "WM_Demineur_Alpha",
+                "WM_Goblu_Alpha", "WM_Petank_Alpha", "WM_Gault_Alpha", "WM_Portier_Alpha",
+                "WM_MoissoneuseAlpha", "WM_BenisseurAlpha",
+                "WM_Bourgeon_Rocher_Potier", "WM_Bourgeon_Benisseur_OrphelinNailBig",
+                "WM_Bourgeon_Volester_Gault", "WM_Bourgeon_Ramasseur_Danseuse",
+            };
+            var leakedWorldBosses = bossWorldRows.Where(HasWmFamily).ToList();
+            Check(leakedWorldBosses.Count == 0,
+                "no world-map boss encounter has variants" +
+                (leakedWorldBosses.Count > 0 ? " (leaked: " + string.Join(", ", leakedWorldBosses) + ")" : ""));
+            Check(EnemyNamesOf(wmEd, "WM_GrossTete").SequenceEqual(new[] { "MF_GrossTete" }),
+                "WM_GrossTete boss roster stays untouched");
+            Check(EnemyNamesOf(wmEd, "WM_Bourgeon_Rocher_Potier").Contains("GO_Bourgeon"),
+                "WM_Bourgeon_Rocher_Potier boss roster stays untouched");
+            Check(HasWmFamily("WM_Troubadour_Gault_Demineur"),
+                "regular world-map fight still gets variants");
         }
 
         var gault = FileCopy.FindUnder(dir, "BP_jRPG_EnemyWorld_Gault.uasset");
@@ -10875,7 +11549,8 @@ static int CmdRandomBattlesSmoke(string[] args)
             bool hasVariant = arr.Value.OfType<UAssetAPI.PropertyTypes.Structs.StructPropertyData>()
                 .Any(s => s.Value.OfType<UAssetAPI.PropertyTypes.Objects.NamePropertyData>()
                     .Any(p => p.Value?.ToString().StartsWith(BattleGroupKit.VariantPrefix, StringComparison.Ordinal) == true));
-            Check(n >= 4, $"Gault PossibleEncounters grew to {n} (1 vanilla + 3 variants)");
+            Check(n == BattleGroupKit.VariantFamilySize,
+                $"Gault PossibleEncounters = {n} (1 vanilla + {BattleGroupKit.ExtraVariantCount} variants)");
             Check(hasVariant, "Gault PossibleEncounters contains a RAND_ variant");
         }
 
@@ -12075,6 +12750,7 @@ static int CmdDumpImports(string[] args)
           loot-dist [runs]                           chest/drop bucket counts vanilla vs randomizer
           tweaks-smoke                               level-cap + lumina-per-level kismet check
           popup-cap-smoke [N] [--keep]               battle proc-card cap guard (WBP_PassivePopupContainer)
+          lumina-cap-smoke                           per-character equipped Lumina level-cap guards + UI state
           balance-smoke                              regular-enemy buff + lumina-drop adjustment checks
           bulk-smoke [uasset]                        weapon bulk-upgrade splice + verify (default: vanilla
                                                        tables copy; pass the overleveled work/mod copy
@@ -12123,9 +12799,9 @@ static int CmdDumpImports(string[] args)
                                  patch battle assets for 4–8 enemy slots and rewrite
                                  encounter rosters (experimental; default work/mod)
           battle-groups-smoke    field-capacity + roster + Party-of-Five composition check
-          random-battles [--mod-dir DIR] [--max N] [--variants N] [--chance PCT] [--area PREFIX] [--seed N]
-                                 pre-generate variant rosters and patch world enemies to
-                                 re-roll the encounter on every battle start (experimental)
+          random-battles [--mod-dir DIR] [--max N] [--chance PCT] [--area PREFIX] [--seed N]
+                                 pre-generate 16-rosters-per-family variant rows and patch world
+                                 enemies to re-roll the encounter on every battle start (experimental)
           random-battles-smoke   runtime variants + PossibleEncounters + StartBattle check
           row-damage-smoke       stage + verify the back-row damage patch (no game files)
           enemy-heal-smoke       stage + verify the boss self-heal ÷5 patch (no game files)

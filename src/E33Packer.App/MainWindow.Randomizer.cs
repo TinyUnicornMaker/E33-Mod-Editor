@@ -15,9 +15,20 @@ public sealed partial class MainWindow
             Note(T("The seed controls loot, Nevron stats and encounters. Core content is always included.")),
             Card(BuildSeedCard()),
             Card(BuildLootCard()),
+            Card(BuildEncounterCard()),
             Card(BuildLootOptionsCard()),
         };
         return Stack(parts.ToArray());
+    }
+
+    private Control BuildEncounterCard()
+    {
+        var r = _profile.Randomizer;
+        return Stack(
+            Head(T("Encounters")),
+            Note(T("Random Nevron encounters are included in every 1.5.0 seed. Eligible fights re-roll from 16 possible tier-capped rosters on each battle start; bosses, alphas and scripted fights stay vanilla.")),
+            Toggle(T("Random encounters"), r.RandomBattles, v => r.RandomBattles = v,
+                T("Re-rolls eligible Nevron encounters on every battle start. Turn off only in a custom profile.")));
     }
 
     private Control BuildSeedCard()

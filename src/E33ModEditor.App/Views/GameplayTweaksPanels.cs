@@ -39,11 +39,6 @@ internal static class GameplayTweaksPanels
                 s.LevelCap = v;
                 vm.SaveGameplayTweaks();
             }),
-            IntNumber("XP per extra level (100+)", s.ExtraXpPerLevel, 1, 99_999_999, v =>
-            {
-                s.ExtraXpPerLevel = v;
-                vm.SaveGameplayTweaks();
-            }),
             IntNumber("Attribute points per level", s.AttributePointsPerLevel, 0, 20, v =>
             {
                 s.AttributePointsPerLevel = v;
@@ -59,6 +54,35 @@ internal static class GameplayTweaksPanels
                 s.LuminaPerLevel = v;
                 vm.SaveGameplayTweaks();
             })));
+
+        parts.Add(PictosEditorPanels.Card(
+            PictosEditorPanels.Head("Equipped Lumina cap"),
+            PictosEditorPanels.Note(
+                "Caps how many manually equipped Lumina passives each character may wear: " +
+                "floor(character level × count ÷ level step), default 1 per 2 levels " +
+                "(Easy 1 per level, Hard 1 per 3 levels). Only manual Lumina count — " +
+                "passives granted by the three worn Picto slots stay free and are not counted. " +
+                "The normal Lumina point budget still applies on top of this cap. " +
+                "Enforced on equip, on save load (over-cap passives are dropped) and when a gear set is applied " +
+                "(the manual list is trimmed to the cap). Blocked Lumina entries are dimmed in the Lumina menu. " +
+                "Off is vanilla and stages no extra asset."),
+            Toggle("Limit equipped Lumina by character level", s.LimitEquippedLuminas, v =>
+            {
+                s.LimitEquippedLuminas = v;
+                vm.SaveGameplayTweaks();
+            }),
+            IntNumber("Equipped Lumina cap count", s.EquippedLuminasPerLevel,
+                GameplayTweaksKit.MinEquippedLuminasPerLevel, GameplayTweaksKit.MaxEquippedLuminasPerLevel, v =>
+                {
+                    s.EquippedLuminasPerLevel = v;
+                    vm.SaveGameplayTweaks();
+                }),
+            IntNumber("Equipped Lumina cap level step", s.EquippedLuminasLevelStep,
+                GameplayTweaksKit.MinEquippedLuminasLevelStep, GameplayTweaksKit.MaxEquippedLuminasLevelStep, v =>
+                {
+                    s.EquippedLuminasLevelStep = v;
+                    vm.SaveGameplayTweaks();
+                })));
 
         parts.Add(PictosEditorPanels.Card(
             PictosEditorPanels.Head("Picto mastery"),
@@ -196,15 +220,15 @@ internal static class GameplayTweaksPanels
             PictosEditorPanels.Head("Critical damage"),
             PictosEditorPanels.Note(
                 "Vanilla crits deal a flat ×1.5: BP_BattleDamages.ApplyCriticalHitModifiers adds a damage modifier of 1.5 × the attack's crit-damage multiplier. Both controls below edit that real path (a kismet edit to BP_BattleDamages — the old Generic_CriticalStrikeDMGIncrease table row is read by nothing, so it was dropped).\n" +
-                "Crit damage addend: the baked base becomes (1 + addend). Vanilla 0.5 → ×1.5; 1.0 → ×2.0; 1.5 → ×2.5.\n" +
-                "Crit-rate scaling: multiplies the base by max(1, critRate/100), so 100% crit rate is unchanged, 200% doubles it, and a crit never drops below the addend base. The rate is read through the same GetCriticalRollToBeat() the crit roll uses, so flat crit-chance pictos/passives count.\n" +
-                "Combined: crit ×= (1 + addend) × max(1, critRate/100) × per-attack crit-damage multiplier."),
-            Number("Crit damage addend (0.5 vanilla → base ×1.5)", s.CritDamageIncrease, v =>
+                "Crit damage addend: the baked base becomes (1 + addend). Vanilla 0.5 → ×1.5; 0.25 → ×1.25 (Expedition Infinity default); 1.0 → ×2.0.\n" +
+                "Crit-rate scaling: adds +0.005 to the base per 1% Critical Rate above 100% (0 at ≤100%, +0.5 at 200%, +1.0 at 300%). The rate is read through the same GetCriticalRollToBeat() the crit roll uses, so flat crit-chance pictos/passives count.\n" +
+                "Combined: crit ×= [(1 + addend) + 0.005 × max(0, critRate − 100)] × per-attack crit-damage multiplier."),
+            Number("Crit damage addend (0.5 vanilla → base ×1.5; 0.25 → ×1.25)", s.CritDamageIncrease, v =>
             {
                 s.CritDamageIncrease = (float)v;
                 vm.SaveGameplayTweaks();
             }),
-            Toggle("Scale crit damage by crit rate (× max(1, critRate/100))", s.CritRateDamageScaling, v =>
+            Toggle("Scale crit damage by crit rate (+0.005× per 1% above 100%)", s.CritRateDamageScaling, v =>
             {
                 s.CritRateDamageScaling = v;
                 vm.SaveGameplayTweaks();

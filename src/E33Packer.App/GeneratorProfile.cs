@@ -10,7 +10,9 @@ namespace E33Packer.App;
 /// </summary>
 public sealed class GeneratorProfile
 {
-    public const int CurrentFormat = 3;
+    // Format 4 (1.5.0): canonical presets rebuild with runtime random
+    // encounters on, 16-roster encounter families, and the 1.5 defaults.
+    public const int CurrentFormat = 4;
     public int Format { get; set; } = CurrentFormat;
     public string Name { get; set; } = "Expedition Infinity";
     public int Seed { get; set; } = 123456;
@@ -64,10 +66,13 @@ public sealed class BalanceOptions
 
     // Progression
     public int LevelCap { get; set; } = 333;
-    public int ExtraXpPerLevel { get; set; } = 33_333_333;
     public int AttributePointsPerLevel { get; set; } = 2;
     public int SkillPointsPerLevel { get; set; } = 1;
     public int LuminaPerLevel { get; set; } = 2;
+    /// <summary>Optional per-character count cap on manually equipped Lumina passives. Off by default.</summary>
+    public bool LimitEquippedLuminas { get; set; } = false;
+    public int EquippedLuminasPerLevel { get; set; } = LuminaEquipCapKit.DefaultPerLevel;
+    public int EquippedLuminasLevelStep { get; set; } = LuminaEquipCapKit.DefaultLevelStep;
     public int AttributeCap { get; set; } = 333;
 
     // Player power
@@ -95,10 +100,14 @@ public sealed class BalanceOptions
         return new GameplayTweaksKit.Settings
         {
             LevelCap = Math.Clamp(LevelCap, 99, 1000),
-            ExtraXpPerLevel = Math.Clamp(ExtraXpPerLevel, 1, 99_999_999),
             AttributePointsPerLevel = Math.Clamp(AttributePointsPerLevel, 0, 20),
             SkillPointsPerLevel = Math.Clamp(SkillPointsPerLevel, 1, 10),
             LuminaPerLevel = Math.Clamp(LuminaPerLevel, 1, 10),
+            LimitEquippedLuminas = LimitEquippedLuminas,
+            EquippedLuminasPerLevel = Math.Clamp(EquippedLuminasPerLevel,
+                LuminaEquipCapKit.MinPerLevel, LuminaEquipCapKit.MaxPerLevel),
+            EquippedLuminasLevelStep = Math.Clamp(EquippedLuminasLevelStep,
+                LuminaEquipCapKit.MinLevelStep, LuminaEquipCapKit.MaxLevelStep),
             AttributeCap = Math.Clamp(AttributeCap, 99, 1000),
             HpMult = Math.Clamp(HpMult, 0.1, 10),
             AttackMult = Math.Clamp(AttackMult, 0.1, 10),
@@ -113,7 +122,7 @@ public sealed class BalanceOptions
             MaxForetell = 30f,
             MaxShields = 5,
             MaxGradientCharges = 10,
-            CritDamageIncrease = 1.5f,
+            CritDamageIncrease = GameplayTweaksKit.DefaultCritDamageIncrease,
             CritRateDamageScaling = true,
             // Source-based damage caps are part of the core damage curve.
             // The table is editable in the Balance tab.

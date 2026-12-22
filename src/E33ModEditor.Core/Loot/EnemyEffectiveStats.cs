@@ -1,4 +1,6 @@
 using Newtonsoft.Json.Linq;
+using UAssetAPI.PropertyTypes.Objects;
+using UAssetAPI.PropertyTypes.Structs;
 
 namespace E33ModEditor.Core.Loot;
 
@@ -72,6 +74,33 @@ public static class EnemyEffectiveStats
     {
         var da = row.Value<string>("EnemyArchetype");
         var dt = row.Value<string>("EnemyArchetypeDT");
+        var raw = !string.IsNullOrWhiteSpace(da) && !da.Equals("None", StringComparison.OrdinalIgnoreCase)
+            ? da
+            : dt;
+        if (string.IsNullOrWhiteSpace(raw) || raw.Equals("None", StringComparison.OrdinalIgnoreCase))
+            raw = catalogArchetype;
+        return RuntimeArchetypeName(raw);
+    }
+
+    /// <summary>
+    /// Runtime archetype for a live <c>DT_jRPG_Enemies</c> row (same rules as
+    /// the JObject overload). Used while staging curve pins so the pin divides
+    /// by the same archetype base the runtime reads.
+    /// </summary>
+    public static string RuntimeArchetype(DataTableEditor editor, StructPropertyData row,
+        string? catalogArchetype = null)
+    {
+        string? Raw(string name) =>
+            row.Value.FirstOrDefault(p => DataTableEditor.CleanName(p.Name) == name) switch
+            {
+                NamePropertyData n => n.Value?.Value?.Value ?? n.Value?.ToString(),
+                StrPropertyData s => s.Value?.Value,
+                Utf8StrPropertyData s => s.Value?.Value,
+                ObjectPropertyData o => editor.ResolveObjectName(o),
+                _ => null,
+            };
+        var da = Raw("EnemyArchetype");
+        var dt = Raw("EnemyArchetypeDT");
         var raw = !string.IsNullOrWhiteSpace(da) && !da.Equals("None", StringComparison.OrdinalIgnoreCase)
             ? da
             : dt;
@@ -260,27 +289,30 @@ public static class EnemyEffectiveStats
         try { return (double)tok; } catch { return 1; }
     }
 
-    private static int TableLevel(JObject baseline) =>
-        baseline.Value<int?>("Level") is { } l and > 0 ? l : 1;
-
     private static string RowArchetype(string rowName, JObject baseline, Func<string, string?>? archetypeByRow) =>
         RuntimeArchetype(baseline, archetypeByRow?.Invoke(rowName));
 
     /// <summary>
-    /// Effective HP/attack/speed for one enemy baseline at its own table level:
+    /// Effective HP/attack/speed for one enemy baseline at its runtime combat
+    /// level (<see cref="EnemyRuntimeLevels.Resolve"/>):
     /// <c>archetype(level) x scaling</c>, rounded like the runtime
     /// (<c>Round(archetype x scaling)</c>). Returns false when curves are
     /// unavailable (caller keeps the raw table value).
     /// </summary>
     public static bool TryCompute(
         string rowName, JObject baseline, Func<string, string?>? archetypeByRow,
-        out double hp, out double attack, out double speed)
+        out double hp, out double attack, out double speed,
+        LootCatalog? catalog = null,
+        IReadOnlyDictionary<string, List<int>>? encounterOverridesByEnemy = null)
     {
         hp = attack = speed = 0;
         try
         {
             var arch = RowArchetype(rowName, baseline, archetypeByRow);
-            var level = LootCatalog.EncounterLevelForEnemy(rowName, TableLevel(baseline));
+            LootCatalog.EnemyInfo? info = null;
+            catalog?.Enemies.TryGetValue(rowName, out info);
+            var level = EnemyRuntimeLevels.Resolve(rowName, baseline, info,
+                encounterOverridesByEnemy);
             hp = Math.Round(ArchetypeValue(arch, level, "HP") * Scaling(baseline, "HP"));
             var patk = Math.Round(ArchetypeValue(arch, level, "PhysicalAttack") * Scaling(baseline, "PhysicalAttack"));
             var matk = Math.Round(ArchetypeValue(arch, level, "MagicalAttack") * Scaling(baseline, "MagicalAttack"));

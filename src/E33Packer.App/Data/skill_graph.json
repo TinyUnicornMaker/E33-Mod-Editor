@@ -562,6 +562,18 @@
         {
           "f": "Lune_Combustion",
           "t": "Lune_Brimstone"
+        },
+        {
+          "f": "Lune_InfernalRage",
+          "t": "Lune_LightningDance"
+        },
+        {
+          "f": "Lune_Typhoon",
+          "t": "Lune_CrustalCrush"
+        },
+        {
+          "f": "Lune_Chiaroscuro",
+          "t": "Lune_CripplingTsunami"
         }
       ]
     },

@@ -429,8 +429,10 @@ Gatherer-style "enemies drop more Chroma" passive has no lever to multiply.
   Cursed Power, which gates on the wearer's own buff component; vanilla
   Cursed Power is reworked into tier I. The old `StatusAffinity_*` set no longer
   exists in the kit.
-- **Auto Berserk / Auto Blight** — battle-start statuses (vanilla Auto Curse
-  untouched); the eight auto duration upgrades have been removed.
+- **Auto Berserk / Auto Blight / Auto Dizzy / Auto Exhaust** — battle-start
+  statuses (vanilla Auto Curse untouched); the eight auto duration upgrades
+  have been removed. Auto Dizzy and Auto Exhaust are 10 LP helper clones
+  retargeting the status-swap donor to Dizzy / Exhaust.
 - **SOS Curse / SOS Berserk / SOS Blight** — status when you fall below half
   Health (5 turns).
 - **Revive with Curse / Berserk / Blight** — cloned revive-base Blueprints
@@ -694,3 +696,20 @@ damage."** It costs **21 lumina** and grants Speed 1.5 / Crit 0.5 (chroma 1.5).
   target. `Quest_GestralSumo9999` is also explicitly excluded from every
   `PossibleLoot` branch — he is undefeatable, so the 9,999-damage objective pays
   through dialogue and he carries no battle drops (not even arena Lumina).
+
+## Unlucky Mark — exact 13 AP trigger (2026-12)
+
+`UnluckyMarkKit` adds **Unlucky Mark** (`UnluckyMark`): *Using a Skill that
+costs exactly 13 AP applies Mark to all enemies.* It clones the vanilla
+weapon passive `BP_LU_InflictMarkIfLess4Ap`, which already binds
+`OnSkillPreExecution`, requires `SkillType == 1`, and applies
+`BP_BattleBuff_Marked` to all alive enemies. The clone changes the cost check
+from `GetSkillCost() <= 3` (`LessEqual_IntInt` + `IntConst 3`) to
+`GetSkillCost() == 13` (`EqualEqual_IntInt` + `IntConst 13`), so 12 and 14 AP
+do nothing. The `OnSkillPreExecution` gate still means normal Skills only
+(not Base Attacks, Free Aim shots or Gradient Attacks).
+
+Defaults: **13 Lumina**, Speed 1.0 / Crit 1.0, chroma 1.2, tags
+`Mark, StatusEffects`, donor icon row `MarkOnBreak`. **Intended Tier 2, but
+not placed in the tier distribution yet.** `pictos-smoke` asserts the
+exact-equality bytecode and the remaining SkillType gate.

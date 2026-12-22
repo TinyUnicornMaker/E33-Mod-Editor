@@ -23,11 +23,16 @@ public static class GameplayTweaksKit
     public const int VanillaConsecutiveTurns = 2;
     public const float VanillaMaxForetell = 20f;
     public const float VanillaCritDamageIncrease = 0.5f;
+    public const float DefaultCritDamageIncrease = 0.25f;
     public const int VanillaMaxShields = 9;
     public const int VanillaLuminaPerLevel = 1;
     public const int VanillaAttributePointsPerLevel = 3;
     public const int VanillaSkillPointsPerLevel = 1;
-    public const int ExtraLevelXp = 33333333;
+    public const int XpCurveLevel99 = 33_333_333;
+    public const int XpCurveKneeLevel = 222;
+    public const int XpCurveLevel222 = 66_666_666;
+    public const int XpCurveEndLevel = 333;
+    public const int XpCurveLevel333 = 333_333_333;
     public const int VanillaMaxGradientCharges = 3;
     public const int DefaultMaxGradientCharges = 10;
     public const double VanillaBurnMultiplier = 1.0;
@@ -46,6 +51,12 @@ public static class GameplayTweaksKit
     public const int MaxAttributeCap = 1000;
     public const int MinPictoPopupCap = PictoPopupCapKit.MinCap;
     public const int DefaultPictoPopupCap = PictoPopupCapKit.DefaultCap;
+    public const int MinEquippedLuminasPerLevel = LuminaEquipCapKit.MinPerLevel;
+    public const int DefaultEquippedLuminasPerLevel = LuminaEquipCapKit.DefaultPerLevel;
+    public const int MaxEquippedLuminasPerLevel = LuminaEquipCapKit.MaxPerLevel;
+    public const int MinEquippedLuminasLevelStep = LuminaEquipCapKit.MinLevelStep;
+    public const int DefaultEquippedLuminasLevelStep = LuminaEquipCapKit.DefaultLevelStep;
+    public const int MaxEquippedLuminasLevelStep = LuminaEquipCapKit.MaxLevelStep;
 
     public const string StatHp = "E_jRPG_StatType::NewEnumerator1";
     public const string StatAp = "E_jRPG_StatType::NewEnumerator2";
@@ -56,7 +67,6 @@ public static class GameplayTweaksKit
     public sealed class Settings
     {
         public int LevelCap { get; set; } = DefaultLevelCap;
-        public int ExtraXpPerLevel { get; set; } = ExtraLevelXp;
         public int AttributePointsPerLevel { get; set; } = 2;
         public int SkillPointsPerLevel { get; set; } = VanillaSkillPointsPerLevel;
         public double HpMult { get; set; } = 1;
@@ -68,13 +78,13 @@ public static class GameplayTweaksKit
         public int MaxConsecutiveTurns { get; set; } = VanillaConsecutiveTurns;
         public bool Permadeath { get; set; }
         public float MaxForetell { get; set; } = VanillaMaxForetell;
-        public float CritDamageIncrease { get; set; } = VanillaCritDamageIncrease;
+        public float CritDamageIncrease { get; set; } = DefaultCritDamageIncrease;
 
         /// <summary>
-        /// Scale the crit damage multiplier with the attacker's crit rate:
-        /// <c>1.5 × max(1, critRate/100)</c> (bytecode splice in BP_BattleDamages;
-        /// see <see cref="CritRateDamageKit"/>). On by default (Expedition Infinity);
-        /// off is vanilla.
+        /// Scale the crit damage multiplier with the attacker's crit rate above
+        /// 100%: <c>base + 0.005 × max(0, critRate - 100)</c> (bytecode splice in
+        /// BP_BattleDamages; see <see cref="CritDamageKit"/>). On by default
+        /// (Expedition Infinity); off is vanilla.
         /// </summary>
         public bool CritRateDamageScaling { get; set; } = true;
 
@@ -91,6 +101,17 @@ public static class GameplayTweaksKit
         public bool FreeAimPenalty { get; set; } = true;
         public int MaxShields { get; set; } = VanillaMaxShields;
         public int LuminaPerLevel { get; set; } = 2;
+
+        /// <summary>
+        /// Optional cap on manually equipped Lumina passives per character at
+        /// <c>floor(CurrentLevel × EquippedLuminasPerLevel / EquippedLuminasLevelStep)</c>.
+        /// Off by default (vanilla, no extra UI asset staged) after the 1.5.0
+        /// hotfix. Opt in with the custom profile if desired; worn-Picto
+        /// passives stay free. See <see cref="LuminaEquipCapKit"/>.
+        /// </summary>
+        public bool LimitEquippedLuminas { get; set; } = false;
+        public int EquippedLuminasPerLevel { get; set; } = DefaultEquippedLuminasPerLevel;
+        public int EquippedLuminasLevelStep { get; set; } = DefaultEquippedLuminasLevelStep;
         public int MaxGradientCharges { get; set; } = DefaultMaxGradientCharges;
         public double BurnMultiplier { get; set; } = DefaultBurnMultiplier;
         public double BurnPlayerScale { get; set; } = DefaultBurnPlayerScale;
@@ -184,7 +205,6 @@ public static class GameplayTweaksKit
 
         public bool IsVanilla =>
             LevelCap == VanillaLevelCap
-            && ExtraXpPerLevel == ExtraLevelXp
             && AttributePointsPerLevel == VanillaAttributePointsPerLevel
             && SkillPointsPerLevel == VanillaSkillPointsPerLevel
             && Near(HpMult, 1) && Near(AttackMult, 1) && Near(SpeedMult, 1)
@@ -210,6 +230,7 @@ public static class GameplayTweaksKit
             && !SireneFullMoveset
             && !AutoPictoMastery
             && !InstantPictoMastery
+            && !LimitEquippedLuminas
             && !LimitPictoPopups
             && !BuffRegularEnemies
             && !ReduceLuminaDrops;
@@ -229,6 +250,7 @@ public static class GameplayTweaksKit
             CritRateDamageScaling || !Near(CritDamageIncrease, VanillaCritDamageIncrease);
         public bool NeedsShields => MaxShields != VanillaMaxShields;
         public bool NeedsLumina => LuminaPerLevel != VanillaLuminaPerLevel;
+        public bool NeedsEquippedLuminaCap => LimitEquippedLuminas;
         public bool NeedsAttributes => AttributePointsPerLevel != VanillaAttributePointsPerLevel;
         public bool NeedsSkillPoints => SkillPointsPerLevel != VanillaSkillPointsPerLevel;
         public bool NeedsSkillBalancing => NeedsForetell;
@@ -245,7 +267,6 @@ public static class GameplayTweaksKit
         {
             ["LevelCap"] = LevelCap,
             ["ExpandedLevels"] = ExpandedLevels,
-            ["ExtraXpPerLevel"] = ExtraXpPerLevel,
             ["AttributePointsPerLevel"] = AttributePointsPerLevel,
             ["SkillPointsPerLevel"] = SkillPointsPerLevel,
             ["HpMult"] = HpMult,
@@ -264,6 +285,9 @@ public static class GameplayTweaksKit
             ["FreeAimPenalty"] = FreeAimPenalty,
             ["MaxShields"] = MaxShields,
             ["LuminaPerLevel"] = LuminaPerLevel,
+            ["LimitEquippedLuminas"] = LimitEquippedLuminas,
+            ["EquippedLuminasPerLevel"] = EquippedLuminasPerLevel,
+            ["EquippedLuminasLevelStep"] = EquippedLuminasLevelStep,
             ["MaxGradientCharges"] = MaxGradientCharges,
             ["BurnMultiplier"] = BurnMultiplier,
             ["BurnPlayerScale"] = BurnPlayerScale,
@@ -300,7 +324,6 @@ public static class GameplayTweaksKit
                 LevelCap = DefaultLevelCap;
             else if (o["ExpandedLevels"] != null && o.Value<bool?>("ExpandedLevels") == false)
                 LevelCap = VanillaLevelCap;
-            ExtraXpPerLevel = o.Value<int?>("ExtraXpPerLevel") ?? ExtraLevelXp;
             AttributePointsPerLevel = o.Value<int?>("AttributePointsPerLevel") ?? 2;
             SkillPointsPerLevel = o.Value<int?>("SkillPointsPerLevel") ?? VanillaSkillPointsPerLevel;
             HpMult = o.Value<double?>("HpMult") ?? 1;
@@ -312,13 +335,20 @@ public static class GameplayTweaksKit
             MaxConsecutiveTurns = o.Value<int?>("MaxConsecutiveTurns") ?? VanillaConsecutiveTurns;
             Permadeath = o.Value<bool?>("Permadeath") ?? false;
             MaxForetell = o.Value<float?>("MaxForetell") ?? VanillaMaxForetell;
-            CritDamageIncrease = o.Value<float?>("CritDamageIncrease") ?? VanillaCritDamageIncrease;
+            CritDamageIncrease = o.Value<float?>("CritDamageIncrease") ?? DefaultCritDamageIncrease;
             CritRateDamageScaling = o.Value<bool?>("CritRateDamageScaling") ?? true;
             DamageCaps = o.Value<bool?>("DamageCaps") ?? true;
             DamageCapsConfig = DamageCapKit.Caps.FromJson(o["DamageCapsConfig"]);
             FreeAimPenalty = o.Value<bool?>("FreeAimPenalty") ?? true;
             MaxShields = o.Value<int?>("MaxShields") ?? VanillaMaxShields;
             LuminaPerLevel = o.Value<int?>("LuminaPerLevel") ?? 2;
+            EquippedLuminasPerLevel = Math.Clamp(
+                o.Value<int?>("EquippedLuminasPerLevel") ?? DefaultEquippedLuminasPerLevel,
+                MinEquippedLuminasPerLevel, MaxEquippedLuminasPerLevel);
+            EquippedLuminasLevelStep = Math.Clamp(
+                o.Value<int?>("EquippedLuminasLevelStep") ?? DefaultEquippedLuminasLevelStep,
+                MinEquippedLuminasLevelStep, MaxEquippedLuminasLevelStep);
+            LimitEquippedLuminas = o.Value<bool?>("LimitEquippedLuminas") ?? false;
             MaxGradientCharges = Math.Clamp(o.Value<int?>("MaxGradientCharges") ?? DefaultMaxGradientCharges, 1, 99);
             BurnMultiplier = o.Value<double?>("BurnMultiplier") ?? DefaultBurnMultiplier;
             BurnPlayerScale = o.Value<double?>("BurnPlayerScale") ?? DefaultBurnPlayerScale;
@@ -378,6 +408,8 @@ public static class GameplayTweaksKit
         || FindAsset(modDir, "BP_TutorialSystemComponent.uasset") != null
         || FindAsset(modDir, AutoPictoMasteryKit.ControllerAsset + ".uasset") != null
         || FindAsset(modDir, PictoInstantMasteryKit.AssetStem + ".uasset") != null
+        || FindAsset(modDir, LuminaEquipCapKit.UiAssetStem + ".uasset") != null
+        || FindAsset(modDir, LuminaEquipCapKit.TileAssetStem + ".uasset") != null
         || FindAsset(modDir, PictoPopupCapKit.AssetStem + ".uasset") != null
         || FindAsset(modDir, "DT_Balancing_MainCharacterSkills.uasset") != null
         || FindAsset(modDir, "FL_jRPG_CustomFunctionLibrary.uasset") != null
@@ -440,7 +472,16 @@ public static class GameplayTweaksKit
 
         if (s.NeedsLumina || s.NeedsAttributes)
             n += ApplyLuminaAndAttributes(modDir, s);
-        else if (!s.NeedsAp)
+
+        // Per-character cap on manually equipped Lumina passives. Patches the
+        // already-staged BP_CharacterData (or stages it fresh) plus the menu
+        // tile state asset. Off removes the UI asset and leaves no cap edits.
+        if (s.NeedsEquippedLuminaCap)
+            n += LuminaEquipCapKit.Apply(modDir, s.EquippedLuminasPerLevel, s.EquippedLuminasLevelStep);
+        else
+            LuminaEquipCapKit.RemoveUi(modDir);
+
+        if (!s.NeedsLumina && !s.NeedsAttributes && !s.NeedsAp && !s.NeedsEquippedLuminaCap)
             DeletePair(modDir, "BP_CharacterData.uasset");
 
         if (s.NeedsSkillPoints)
@@ -930,6 +971,29 @@ public static class GameplayTweaksKit
         return "";
     }
 
+    /// <summary>
+    /// XP required to reach <paramref name="level"/> in the expanded level
+    /// range (100+). Vanilla rows 1–99 are untouched. The approved ramp is
+    /// gentle through the T4 boundary at level 222 then accelerates across the
+    /// T5 band to 333,333,333 at level 333 (~10× level 99); rows past 333 stay
+    /// capped at that value.
+    /// </summary>
+    public static int XpNeededForLevel(int level)
+    {
+        if (level <= VanillaLevelCap) return XpCurveLevel99;
+        if (level <= XpCurveKneeLevel)
+        {
+            if (level == XpCurveKneeLevel) return XpCurveLevel222;
+            var r = 2.0;
+            var step = (level - VanillaLevelCap) / (double)(XpCurveKneeLevel - VanillaLevelCap);
+            return (int)Math.Round(XpCurveLevel99 * Math.Pow(r, step), MidpointRounding.ToEven);
+        }
+        if (level >= XpCurveEndLevel) return XpCurveLevel333;
+        var growth = (double)XpCurveLevel333 / XpCurveLevel222;
+        var step2 = (level - XpCurveKneeLevel) / (double)(XpCurveEndLevel - XpCurveKneeLevel);
+        return (int)Math.Round(XpCurveLevel222 * Math.Pow(growth, step2), MidpointRounding.ToEven);
+    }
+
     private static int ApplyXpTable(string modDir, Settings s)
     {
         var path = CopyIntoMod("DT_jRPG_Levels", modDir);
@@ -942,10 +1006,17 @@ public static class GameplayTweaksKit
             for (int lvl = VanillaLevelCap + 1; lvl <= s.LevelCap; lvl++)
             {
                 var name = lvl.ToString();
-                if (ed.HasRow(name)) continue;
+                var xp = XpNeededForLevel(lvl);
+                if (ed.TryGetRow(name, out var existing))
+                {
+                    var before = GetInt(existing, "ExperienceNeededToReachThisLevel");
+                    SetInt(existing, "ExperienceNeededToReachThisLevel", xp);
+                    if (before != xp) n++;
+                    continue;
+                }
                 var clone = (StructPropertyData)src.Clone();
                 clone.Name = new FName(ed.Asset, name);
-                SetInt(clone, "ExperienceNeededToReachThisLevel", s.ExtraXpPerLevel);
+                SetInt(clone, "ExperienceNeededToReachThisLevel", xp);
                 ed.Table.Table.Data.Add(clone);
                 n++;
             }
@@ -1195,14 +1266,14 @@ public static class GameplayTweaksKit
     }
 
     /// <summary>Attribute-screen "Critical Rate" description. With crit-rate
-    /// scaling on the crit multiplier is <c>1.5 × max(1, CritRate/100)</c> —
-    /// multiplicative — so the text says the damage scales with Critical Rate.
-    /// Without scaling it just names the flat addend. Generated from the settings
-    /// so it tracks the configuration.</summary>
+    /// scaling on the crit multiplier is <c>base + 0.005 × max(0, CritRate - 100)</c>,
+    /// so the text says crit damage grows above 100% Critical Rate. Without
+    /// scaling it just names the flat addend. Generated from the settings so it
+    /// tracks the configuration.</summary>
     public static string DescribeCritRate(Settings s)
     {
         if (s.CritRateDamageScaling)
-            return "Critical hits deal more damage, scaling with Critical Rate.";
+            return "Critical hits deal more damage, gaining +0.005× per Critical Rate above 100%.";
         int basePct = (int)Math.Round(s.CritDamageIncrease * 100);
         return $"Critical hits deal {basePct}% more damage.";
     }
@@ -2217,6 +2288,21 @@ public static class GameplayTweaksKit
         _ => k.ToString() ?? "",
     };
 
+    private static int GetInt(StructPropertyData row, string field)
+    {
+        foreach (var p in row.Value)
+        {
+            if (DataTableEditor.CleanName(p.Name) != field) continue;
+            return p switch
+            {
+                IntPropertyData i => i.Value,
+                Int64PropertyData l => (int)l.Value,
+                _ => 0,
+            };
+        }
+        return 0;
+    }
+
     private static void SetInt(StructPropertyData row, string field, int value)
     {
         foreach (var p in row.Value)
@@ -2353,6 +2439,8 @@ public static class GameplayTweaksKit
                      "BP_TutorialSystemComponent.uasset",
                      AutoPictoMasteryKit.ControllerAsset + ".uasset",
                      PictoInstantMasteryKit.AssetStem + ".uasset",
+                     LuminaEquipCapKit.UiAssetStem + ".uasset",
+                     LuminaEquipCapKit.TileAssetStem + ".uasset",
                      PictoPopupCapKit.AssetStem + ".uasset",
                      "DT_Balancing_MainCharacterSkills.uasset",
                      "FL_jRPG_CustomFunctionLibrary.uasset", "BP_CharacterSkillGraphSystem.uasset",

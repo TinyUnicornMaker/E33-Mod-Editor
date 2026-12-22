@@ -206,6 +206,73 @@ fresh standalone install.
 asserts cap `0` removes the widget. `tweaks-smoke` also checks the staged asset
 at the pack's configured cap and that the vanilla revert deletes it.
 
+## Equipped Lumina cap (`LimitEquippedLuminas`, `EquippedLuminasPerLevel`, `EquippedLuminasLevelStep`)
+
+`LuminaEquipCapKit` adds a per-character count cap on **manually equipped
+Lumina passives**:
+
+```text
+maxManualLuminas = floor(CurrentLevel × EquippedLuminasPerLevel / EquippedLuminasLevelStep)
+default / Normal: 1 per 2 levels (PerLevel 1, LevelStep 2) — opt-in only
+Easy:             1 per level    (PerLevel 1, LevelStep 1) — opt-in only
+Hard:             1 per 3 levels (PerLevel 1, LevelStep 3) — opt-in only
+```
+
+Only passives that `GetManuallyEquippedPassiveEffects` reports are counted.
+Passives granted by the three worn Picto slots live in the same
+`EquippedPassiveEffects` array but have effective Lumina cost 0 and are not
+counted. The normal Lumina-point budget still applies on top of this cap.
+
+**Settings.** `LimitEquippedLuminas` (bool, default `false` after the 1.5.0
+HOTFIX; opt in with `true` to enable the cap), `EquippedLuminasPerLevel` (int,
+default `1`, range `1`–`10`) and `EquippedLuminasLevelStep` (int, default `2`,
+range `1`–`10`). All persist in `work/gameplay_tweaks.json` and the generator
+profile (`BalanceOptions.LimitEquippedLuminas` / `EquippedLuminasPerLevel` /
+`EquippedLuminasLevelStep`). The shipped Easy, Expedition/Normal, Brutal and
+Custom presets now leave the cap off; if enabled, their stored values are
+1 per level (Easy), 1 per 2 levels (Normal/Custom) and 1 per 3 levels (Hard).
+When off, no extra UI asset is staged and any staged
+`BP_PassiveEffectInstance` / `WBP_GM_LuminaElementShort` are removed.
+`HasLeftoverAssets` and `RemoveOwnedAssets` cover `BP_CharacterData` and both
+UI assets.
+
+**Enforcement points:**
+
+1. `BP_CharacterData.TryEquipLuminaPassive` — normal Lumina-menu path. Counts
+   manual passives and returns `Successful = false` before vanilla's
+   affordability check when `count >= floor(CurrentLevel × PerLevel / LevelStep)`.
+2. `BP_CharacterData.EquipLuminaPassive` — low-level equip funnel. A passive
+   with positive effective cost is dropped (early return) at the cap; worn-gear
+   passives have effective cost 0 and pass. `LoadCharacterState` calls this for
+   every saved passive, so over-cap saves are trimmed on load.
+3. `BP_CharacterData.SetManuallyEquippedPassiveEffects` — bulk setter used by
+   `BP_PassiveEffectsSetManager.ApplyPassiveEffectsSet`. The incoming manual
+   list is truncated with `Array_Resize` to the cap before vanilla appends the
+   current gear passives.
+4. `BP_PassiveEffectInstance.IsForbidden` — the menu tile state becomes
+   forbidden unless the passive is already in `EquippedPassiveEffects` or
+   `(affordable AND manualCount < cap)`, so blocked Lumina entries are dimmed.
+   The Lumina-points counter still shows point usage, not the new count.
+5. `WBP_GM_LuminaElementShort.OnClicked` — vanilla's forbidden-click branch
+   called `SetIsSelected(Not IsFromGear)`, which selected a blocked manual
+   Lumina and made it look equipped until the list rebuilt. The branch now
+   deselects instead, so a rejected click does not leave a false equipped
+   highlight.
+
+The count and level-step literals are baked into the staged bytecode; re-running
+`LuminaEquipCapKit.Apply(dir, n, step)` updates all four pairs of literals in place.
+The kit stages `BP_CharacterData`, `BP_PassiveEffectInstance` and
+`WBP_GM_LuminaElementShort` (the latter two are on the standalone donor filter
+list).
+
+**Verification.** `lumina-cap-smoke` checks fresh apply, re-apply/update,
+same-value no-op, wrong-literal rejection, the added dim-1 locals, and the
+guard placement/serialization round-trip. `tweaks-smoke` checks the kit composes
+with the Lumina-per-level edit in the same `BP_CharacterData` asset and is
+removed again on revert. `GeneratorPresetTests` covers the profile defaults
+(Easy 1/level, Normal 1/2 levels, Hard 1/3 levels), clamping and JSON
+round-trip.
+
 ## Attribute point cap (`AttributeCap`)
 
 **What the vanilla 99 cap actually is.** It is *not* a hardcoded clamp. Each
@@ -300,8 +367,11 @@ Below the ceiling, values keep the existing scaling rules — this is table
 support, not a new progression curve. The character stat table continues the
 90→99 slope, the five `Curve_StatsPerLevel_*` curves extend at their last
 segment slope, and the five attribute tables continue the 200-point slope.
-Level 333 remains the Expedition Infinity balance anchor; the pack's shipped
-preset is unchanged.
+The exception is `DT_jRPG_Levels`: rows 100–222 use a gentle geometric ramp
+from `33,333,333` to `66,666,666` (`+0.565%/level`), rows 223–333 accelerate
+to `333,333,333` at level 333 (`+1.461%/level`, ~10× L99 and ending in `3`),
+and rows 334–1000 cap at `333,333,333`. Level 333 remains the Expedition
+Infinity balance anchor; the pack's shipped preset is unchanged.
 
 ## Enemy and lumina balance (`BuffRegularEnemies` / `ReduceLuminaDrops`)
 
@@ -323,16 +393,23 @@ fields for ordinary, non-boss rows:
 | T4 | +500% | +50% | +100% |
 | T5 | +1000% | +100% | +200% |
 
-"Regular" means: not cut content, not a `Boss` / `Alpha` / `SuperBoss`
-archetype, and not a real boss row under `RandomizerKit.IsRealBossRow`.
-Elites count as regular enemies; merchants and real boss rows do not. Tutorial
-rows and Petank lumina enemies are not treated as bosses just because the table
-sets `IsBoss`, matching the randomizer's own boss filter.
+"Regular" means: not cut content, not a `Boss` / `Alpha` / `SuperBoss` /
+`Merchant` archetype, and not a curve/WhiteNevron/table-boss row under the
+shared `RandomizerKit.IsBossForStats` gate. Tutorial rows, Petank lumina enemies
+and early level ≤5 rows keep the regular-buff treatment even when the table sets
+`IsBoss`. Elites count as regular enemies for HP and Attack; their 1.5× Elite
+archetype Speed base is divided out of the speed boost
+(`RegularEnemyBuffKit.SpeedFactor`) so their post-buff speed matches a regular
+row instead of stacking on top of it.
 
 The five-entry bonus arrays (`RegularEnemyHpBonus`, `RegularEnemySpeedBonus`,
 `RegularEnemyAttackBonus`) live in `work/gameplay_tweaks.json` so presets can be
 tuned without touching the GUI. `balance-smoke` asserts a T1 and a T5 regular
-row get the right factors and that a boss row is untouched.
+row get the right factors and that a boss row is untouched. The Hard (`Brutal`)
+preset now keeps the Normal speed bonus schedule (HP 2×, Attack 1.5×,
+Extreme defense on). T4–T5 boss curve rates are separate controls in the seed
+generator's Balance tab (`BossAttackCurveRate`, `BossSpeedCurveRate`,
+`BossDefenseCurveRate`).
 
 ### Adjusted regular lumina
 
@@ -376,44 +453,47 @@ now edits the real constant instead, and the row is no longer written.
 **What this does.** `CritDamageKit` edits `BP_BattleDamages.ApplyCriticalHitModifiers`:
 
 ```
-critMultiplier = (1 + CritDamageIncrease) × [ max(1, critRate/100) ] × ExtraCriticalHitDamageMultiplier
+critMultiplier = [ (1 + CritDamageIncrease) + 0.005 × max(0, critRate − 100) ] × ExtraCriticalHitDamageMultiplier
 ```
 
 - `CritDamageIncrease` rewrites the baked base constant to `1 + addend`.
-  Vanilla `0.5` → ×1.5; `1.0` → ×2.0; `1.5` → ×2.5.
-- `CritRateDamageScaling` wraps that base in `max(1, critRate/100)`:
+  Vanilla `0.5` → ×1.5; Expedition Infinity default `0.25` → ×1.25.
+- `CritRateDamageScaling` adds `+0.005` per crit-rate point **above 100%**:
 
-  | crit rate | scaling factor |
+  | crit rate | crit multiplier (base ×1.25) |
   | --- | --- |
-  | ≤100% | ×1 (base unchanged) |
-  | 150% | ×1.5 |
-  | 200% | ×2 |
+  | ≤100% | ×1.25 (flat) |
+  | 150% | ×1.50 |
+  | 200% | ×1.75 |
+  | 300% | ×2.25 |
 
-The floor keeps a crit from ever dealing **less** than the addend base (a raw
-`critRate/100` would make a 50% crit a ×0.5 hit). The rate is read through the
-same `GetCriticalRollToBeat()` the roll uses, so flat crit-chance pictos/passives
+The `max(0, critRate − 100)` floor keeps crits flat below 100% and prevents any
+penalty at low crit rate. The rate is read through the same
+`GetCriticalRollToBeat()` the roll uses, so flat crit-chance pictos/passives
 raise crit damage too.
 
 **Why it is bytecode, not data.** No table or curve links crit rate to crit
 damage, so the kit edits the function directly: it rewrites the `MakeLiteralDouble`
 constant, and (for scaling) inserts a clone of the function's own
 `GetCriticalRollToBeat()` call and wraps the base operand in
-`Multiply(base, FMax(crit × 0.01, 1))`. It reuses only existing imports/locals and
-an in-asset statement clone, so it round-trips; every jump target is re-shifted
-and asserted against statement starts (`PartyFiveKit.VerifyJumps`).
+`Add(base, Multiply(FMax(critRate − 100, 0), 0.005))`. It reuses only existing
+imports/locals and an in-asset statement clone, so it round-trips; every jump
+target is re-shifted and asserted against statement starts
+(`PartyFiveKit.VerifyJumps`).
 
-**Settings.** `CritDamageIncrease` (float, default `0.5` = vanilla) and
-`CritRateDamageScaling` (bool, default `false`). `IsVanilla` includes both, the
-staged `BP_BattleDamages.uasset` is listed in `HasLeftoverAssets`/
-`RemoveOwnedAssets`, and it is deleted whenever both are vanilla. ⚠
-`DamageLimitKit.RemoveThreeTier` also deletes that asset — it runs before
-`GameplayTweaksKit.Apply` in both the GUI pack and `FullPackKit`, so there is no
-conflict, but keep that order if you move the kits around.
+**Settings.** `CritDamageIncrease` (float, default `0.25` = base ×1.25;
+vanilla `0.5` = ×1.5) and `CritRateDamageScaling` (bool, default `true`).
+`IsVanilla` includes both, the staged `BP_BattleDamages.uasset` is listed in
+`HasLeftoverAssets`/`RemoveOwnedAssets`, and it is deleted whenever both are
+vanilla. ⚠ `DamageLimitKit.RemoveThreeTier` also deletes that asset — it runs
+before `GameplayTweaksKit.Apply` in both the GUI pack and `FullPackKit`, so there
+is no conflict, but keep that order if you move the kits around.
 
 **Verification.** `tweaks-smoke` runs the splice for scaling-only, addend-only and
 addend+scaling, asserts the base constant equals `1 + addend` and (when scaling)
-the `FMax(…, 1.0)` floor and the `CallFunc_GetCriticalRollToBeat_Value` read are
-present with valid jump targets, then reverts and asserts the asset is gone.
+the `Add/Multiply/FMax(Subtract(critRate, 100), 0)` shape and the
+`CallFunc_GetCriticalRollToBeat_Value` read are present with valid jump targets,
+then reverts and asserts the asset is gone.
 
 ## Source damage caps (`BP_BattleDamages.ApplyClamp`)
 

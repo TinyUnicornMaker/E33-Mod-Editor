@@ -1221,6 +1221,8 @@ public static class PartyFiveKit
                     case EX_Jump j: j.CodeOffset = Map(j.CodeOffset); break;
                     case EX_JumpIfNot jn: jn.CodeOffset = Map(jn.CodeOffset); break;
                     case EX_PushExecutionFlow pf: pf.PushingAddress = Map(pf.PushingAddress); break;
+                    case EX_SkipOffsetConst sc: sc.Value = Map(sc.Value); break;
+                    case EX_Skip sk: sk.CodeOffset = Map(sk.CodeOffset); break;
                     case EX_SwitchValue sv:
                         sv.EndGotoOffset = Map(sv.EndGotoOffset);
                         for (int i = 0; i < sv.Cases.Length; i++)
@@ -1427,6 +1429,8 @@ public static class PartyFiveKit
                     case EX_Jump j: j.CodeOffset = Map(j.CodeOffset); break;
                     case EX_JumpIfNot jn: jn.CodeOffset = Map(jn.CodeOffset); break;
                     case EX_PushExecutionFlow pf: pf.PushingAddress = Map(pf.PushingAddress); break;
+                    case EX_SkipOffsetConst sc: sc.Value = Map(sc.Value); break;
+                    case EX_Skip sk: sk.CodeOffset = Map(sk.CodeOffset); break;
                     case EX_SwitchValue sv:
                         sv.EndGotoOffset = Map(sv.EndGotoOffset);
                         for (int i = 0; i < sv.Cases.Length; i++)
@@ -1456,6 +1460,8 @@ public static class PartyFiveKit
                     case EX_Jump j when !startSet.Contains(j.CodeOffset): bad.Add("Jump→" + j.CodeOffset); break;
                     case EX_JumpIfNot jn when !startSet.Contains(jn.CodeOffset): bad.Add("JumpIfNot→" + jn.CodeOffset); break;
                     case EX_PushExecutionFlow pf when !startSet.Contains(pf.PushingAddress): bad.Add("Push→" + pf.PushingAddress); break;
+                    case EX_SkipOffsetConst sc when !startSet.Contains(sc.Value): bad.Add("SkipOffset→" + sc.Value); break;
+                    case EX_Skip sk when !startSet.Contains(sk.CodeOffset): bad.Add("Skip→" + sk.CodeOffset); break;
                     case EX_SwitchValue sv:
                         if (sv.EndGotoOffset == 0 || sv.EndGotoOffset > total) bad.Add("SwitchEnd→" + sv.EndGotoOffset);
                         foreach (var c in sv.Cases)

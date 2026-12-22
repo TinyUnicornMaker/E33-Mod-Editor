@@ -25,14 +25,15 @@ public static class GeneratorPresets
             PartyFormation = "TwoRow",
         };
         profile.Randomizer.Seed = profile.Seed;
-        // V1.3 ships stable rosters: no battle-group growth and no per-battle
-        // re-rolls. The feature stays available on the Randomizer tab but is off
-        // by default, and the tuning uses the documented defaults rather than
-        // the Flying Waters test filter.
+        // 1.5.0 ships the runtime regular-Nevron random encounters in every
+        // preset (16 possible rosters per eligible encounter, re-rolled on
+        // every battle start). Fixed-roster battle-group growth remains an
+        // opt-in tool in the full editor, and the tuning uses the documented
+        // defaults rather than the Flying Waters test filter.
         profile.Randomizer.BattleGroups = false;
-        profile.Randomizer.RandomBattles = false;
-        profile.Randomizer.BattleVariants = 3;
-        profile.Randomizer.MaxEnemiesPerBattle = 5;
+        profile.Randomizer.RandomBattles = true;
+        profile.Randomizer.BattleVariants = BattleGroupKit.ExtraVariantCount;
+        profile.Randomizer.MaxEnemiesPerBattle = 7;
         profile.Randomizer.ExtraEnemiesChance = 50;
         profile.Randomizer.BattleGroupsAreaPrefix = "";
         profile.Randomizer.ShuffleBattleRosters = true;
@@ -44,6 +45,12 @@ public static class GeneratorPresets
             (double[])RegularEnemyBuffKit.DefaultSpeedBonus.Clone();
         profile.Balance.RegularEnemyAttackBonus =
             (double[])RegularEnemyBuffKit.DefaultAttackBonus.Clone();
+        // T4/T5 boss curve rates (Attack/Speed/Defense). 1.0 = the default
+        // 1.5.0 curves; presets can tune these without touching the regular
+        // buff arrays.
+        profile.Randomizer.BossAttackCurveRate = RandomizerKit.DefaultBossAttackCurveRate;
+        profile.Randomizer.BossSpeedCurveRate = RandomizerKit.DefaultBossSpeedCurveRate;
+        profile.Randomizer.BossDefenseCurveRate = RandomizerKit.DefaultBossDefenseCurveRate;
         // The standard 1.3 seeds use strict Light stains. Easy Mode can enable
         // the wildcard explicitly from Quality of Life.
         profile.QoL.LightStainWildcard = false;
@@ -60,6 +67,11 @@ public static class GeneratorPresets
         {
             case Easy:
                 profile.Balance.Permadeath = false;
+                // 1.5.0 hotfix: the per-level equipped Lumina cap is off by default.
+                // Keep the per-difficulty values for custom profiles if re-enabled.
+                profile.Balance.LimitEquippedLuminas = false;
+                profile.Balance.EquippedLuminasPerLevel = 1;
+                profile.Balance.EquippedLuminasLevelStep = 1;
                 profile.Balance.TightenDefenseWindows = false;
                 profile.Balance.DodgeWindow = 0.22;
                 profile.Balance.ParryWindow = 0.15;
@@ -77,7 +89,11 @@ public static class GeneratorPresets
                 break;
 
             case Expedition:
-                // Normal keeps vanilla Lumina drops (1x).
+                // Normal keeps vanilla Lumina drops (1x). The per-level
+                // equipped Lumina cap is off by default in the 1.5.0 hotfix.
+                profile.Balance.LimitEquippedLuminas = false;
+                profile.Balance.EquippedLuminasPerLevel = 1;
+                profile.Balance.EquippedLuminasLevelStep = 2;
                 profile.Balance.ReduceLuminaDrops = false;
                 profile.Balance.LuminaDropMultiplier = 1.0;
                 break;
@@ -85,6 +101,11 @@ public static class GeneratorPresets
             case Brutal:
                 // Permadeath is not a completed feature; keep it off.
                 profile.Balance.Permadeath = false;
+                // 1.5.0 hotfix: the per-level equipped Lumina cap is off by
+                // default; keep the Hard values for custom profiles if re-enabled.
+                profile.Balance.LimitEquippedLuminas = false;
+                profile.Balance.EquippedLuminasPerLevel = 1;
+                profile.Balance.EquippedLuminasLevelStep = 3;
                 // The hard seed includes the alternate T4-T5 boss defense
                 // curve: 1x at the T4 floor ramping to 30x the regular curve
                 // at the top of T5 (L99).
@@ -93,11 +114,13 @@ public static class GeneratorPresets
                 profile.Balance.BuffRegularEnemies = true;
                 profile.Balance.ReduceLuminaDrops = true;
                 profile.Balance.LuminaDropMultiplier = 0.5;
-                // Double the HP bonus; make speed/attack bonuses 50% stronger.
+                // Double the HP bonus and make the attack bonus 50% stronger.
+                // Speed stays on the Normal schedule so bosses do not fall
+                // behind T4/T5 regulars in Hard (see 1.5.0 curve rework).
                 profile.Balance.RegularEnemyHpBonus =
                     Scale(RegularEnemyBuffKit.DefaultHpBonus, 2.0);
                 profile.Balance.RegularEnemySpeedBonus =
-                    Scale(RegularEnemyBuffKit.DefaultSpeedBonus, 1.5);
+                    (double[])RegularEnemyBuffKit.DefaultSpeedBonus.Clone();
                 profile.Balance.RegularEnemyAttackBonus =
                     Scale(RegularEnemyBuffKit.DefaultAttackBonus, 1.5);
                 break;

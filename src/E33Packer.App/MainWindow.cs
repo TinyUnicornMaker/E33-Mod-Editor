@@ -1012,6 +1012,9 @@ public sealed partial class MainWindow : Window
         r.BossHp = NormalizeArray(r.BossHp, RandomizerKit.DefaultBossHp);
         r.AttackLo = NormalizeArray(r.AttackLo, RandomizerKit.DefaultAttackLo);
         r.AttackHi = NormalizeArray(r.AttackHi, RandomizerKit.DefaultAttackHi);
+        r.BossAttackCurveRate = RandomizerKit.ClampBossCurveRate(r.BossAttackCurveRate);
+        r.BossSpeedCurveRate = RandomizerKit.ClampBossCurveRate(r.BossSpeedCurveRate);
+        r.BossDefenseCurveRate = RandomizerKit.ClampBossCurveRate(r.BossDefenseCurveRate);
         for (int i = 0; i < 5; i++)
         {
             if (r.StatLo[i] > r.StatHi[i])
@@ -1508,12 +1511,14 @@ public sealed partial class MainWindow : Window
         catch { /* best effort */ }
     }
 
-    private static GeneratorProfile NormalizeProfile(GeneratorProfile p)
+    internal static GeneratorProfile NormalizeProfile(GeneratorProfile p)
     {
         p.Randomizer ??= new RandomizerKit.Settings();
         p.Balance ??= new BalanceOptions();
         p.QoL ??= new QoLOptions();
-        var legacyFormat = p.Format < GeneratorProfile.CurrentFormat;
+        var previousFormat = p.Format;
+        var legacyFormat = previousFormat < GeneratorProfile.CurrentFormat;
+        var rebuiltCanonical = false;
         p.Seed = Math.Clamp(p.Seed, 0, 99_999_999);
         p.Name = GeneratorPresets.Normalize(p.Name);
         // Named presets are canonical. Older builds left some presets with
@@ -1524,6 +1529,7 @@ public sealed partial class MainWindow : Window
             var canonical = GeneratorPresets.Create(p.Name, p.Seed);
             canonical.Language = p.Language;
             p = canonical;
+            rebuiltCanonical = true;
         }
         p.Format = GeneratorProfile.CurrentFormat;
         p.Randomizer.Seed = p.Seed;
@@ -1537,6 +1543,9 @@ public sealed partial class MainWindow : Window
         p.Randomizer.AttackLo = NormalizeArray(p.Randomizer.AttackLo, RandomizerKit.DefaultAttackLo, 0, 10);
         p.Randomizer.AttackHi = NormalizeArray(p.Randomizer.AttackHi, RandomizerKit.DefaultAttackHi, 0, 10);
         p.Randomizer.BossSpeed = Math.Clamp(p.Randomizer.BossSpeed, 0, 10);
+        p.Randomizer.BossAttackCurveRate = RandomizerKit.ClampBossCurveRate(p.Randomizer.BossAttackCurveRate);
+        p.Randomizer.BossSpeedCurveRate = RandomizerKit.ClampBossCurveRate(p.Randomizer.BossSpeedCurveRate);
+        p.Randomizer.BossDefenseCurveRate = RandomizerKit.ClampBossCurveRate(p.Randomizer.BossDefenseCurveRate);
         p.Randomizer.RegularPictosChance = Math.Clamp(p.Randomizer.RegularPictosChance, 0, 100);
         p.Randomizer.ElitePictosChance = Math.Clamp(p.Randomizer.ElitePictosChance, 0, 100);
         p.Randomizer.T5PerfectCatalystChance = Math.Clamp(p.Randomizer.T5PerfectCatalystChance, 0, 100);
@@ -1546,12 +1555,21 @@ public sealed partial class MainWindow : Window
         p.Randomizer.ChromaElixirShards = Math.Clamp(p.Randomizer.ChromaElixirShards, 0, 99);
         p.Randomizer.ShapesPerType = Math.Clamp(p.Randomizer.ShapesPerType, 0, 20);
         p.Randomizer.MaxEnemiesPerBattle = Math.Clamp(p.Randomizer.MaxEnemiesPerBattle, 1, BattleGroupKit.FieldCapacity);
-        p.Randomizer.BattleVariants = Math.Clamp(p.Randomizer.BattleVariants, 1, 8);
+        p.Randomizer.BattleVariants = Math.Clamp(p.Randomizer.BattleVariants, 1, BattleGroupKit.ExtraVariantCount);
         p.Randomizer.ExtraEnemiesChance = Math.Clamp(p.Randomizer.ExtraEnemiesChance, 0, 100);
         p.Randomizer.BattleGroupsAreaPrefix = (p.Randomizer.BattleGroupsAreaPrefix ?? "").Trim();
-        // These encounter experiments are not finished and are not exposed.
+        // Fixed-roster battle groups remain an opt-in full-editor tool; 1.5.0
+        // runtime random Nevron encounters are the default for every seed.
+        // Legacy profiles migrate to the 16-roster defaults; format-4 custom
+        // profiles keep whatever the user chose in the Randomizer tab.
         p.Randomizer.BattleGroups = false;
-        p.Randomizer.RandomBattles = false;
+        if (legacyFormat || p.Name != GeneratorPresets.Custom)
+            p.Randomizer.RandomBattles = true;
+        if (legacyFormat)
+        {
+            p.Randomizer.MaxEnemiesPerBattle = 7;
+            p.Randomizer.BattleVariants = BattleGroupKit.ExtraVariantCount;
+        }
 
         p.Balance.RegularEnemyHpBonus = NormalizeArray(
             p.Balance.RegularEnemyHpBonus, RegularEnemyBuffKit.DefaultHpBonus, -0.95, 30);
@@ -1561,10 +1579,13 @@ public sealed partial class MainWindow : Window
             p.Balance.RegularEnemyAttackBonus, RegularEnemyBuffKit.DefaultAttackBonus, -0.95, 30);
         p.Balance.LevelCap = Math.Clamp(p.Balance.LevelCap, 99, 1000);
         p.Balance.AttributeCap = Math.Clamp(p.Balance.AttributeCap, 99, 1000);
-        p.Balance.ExtraXpPerLevel = Math.Clamp(p.Balance.ExtraXpPerLevel, 1, 99_999_999);
         p.Balance.AttributePointsPerLevel = Math.Clamp(p.Balance.AttributePointsPerLevel, 0, 20);
         p.Balance.SkillPointsPerLevel = Math.Clamp(p.Balance.SkillPointsPerLevel, 1, 10);
         p.Balance.LuminaPerLevel = Math.Clamp(p.Balance.LuminaPerLevel, 1, 10);
+        p.Balance.EquippedLuminasPerLevel = Math.Clamp(p.Balance.EquippedLuminasPerLevel,
+            LuminaEquipCapKit.MinPerLevel, LuminaEquipCapKit.MaxPerLevel);
+        p.Balance.EquippedLuminasLevelStep = Math.Clamp(p.Balance.EquippedLuminasLevelStep,
+            LuminaEquipCapKit.MinLevelStep, LuminaEquipCapKit.MaxLevelStep);
         p.Balance.LuminaDropMultiplier = Math.Clamp(p.Balance.LuminaDropMultiplier, 0.1, 5.0);
         p.Balance.MaxDropLevel = Math.Clamp(p.Balance.MaxDropLevel, 33, 333);
         p.Balance.DamageCaps ??= DamageCapKit.Caps.Default();
@@ -1587,8 +1608,10 @@ public sealed partial class MainWindow : Window
         p.QoL.PictoPopupCap = Math.Clamp(p.QoL.PictoPopupCap,
             PictoPopupCapKit.MinCap, PictoPopupCapKit.MaxCap);
         // Format 2 used 0 to mean "vanilla" because there was no toggle. Keep
-        // those profiles vanilla instead of suddenly hiding every proc card.
-        if (legacyFormat)
+        // those kept/custom profiles vanilla instead of suddenly hiding every
+        // proc card. Rebuilt named presets already come from the canonical
+        // current preset and must keep their proc-card defaults.
+        if (!rebuiltCanonical && previousFormat < 3)
             p.QoL.LimitBattleProcCards = p.QoL.PictoPopupCap > 0;
         p.QoL.BulkUpgradeLevels = Math.Clamp(p.QoL.BulkUpgradeLevels, 1,
             WeaponBulkUpgradeKit.BulkLevels);

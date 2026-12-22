@@ -38,6 +38,7 @@ public class MainViewModel : ViewModelBase
     private readonly Dictionary<string, DataTableEditor> _editors = new();
     private readonly Dictionary<string, string> _assetPaths = new();
     private readonly Dictionary<string, List<RecordRow>> _rowsByKey = new();
+    private Dictionary<string, List<int>>? _runtimeEncounterOverrides;
     private readonly Dictionary<string, string> _strings = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, HashSet<string>> _passivesByCharacter = new(StringComparer.OrdinalIgnoreCase);
     private readonly List<string> _allWeaponPassives = new();
@@ -1011,12 +1012,28 @@ public class MainViewModel : ViewModelBase
             return null;
         }
         if (EnemyEffectiveStats.TryCompute(row.RowName, row.Baseline, ArchetypeByRow,
-                out var hp, out var atk, out var spd))
+                out var hp, out var atk, out var spd,
+                Loot.Catalog, RuntimeEncounterOverrides()))
         {
             SetToken(row.Baseline, EnemyEffectiveStats.EffHpPath, JToken.FromObject(hp));
             SetToken(row.Baseline, EnemyEffectiveStats.EffAttackPath, JToken.FromObject(atk));
             SetToken(row.Baseline, EnemyEffectiveStats.EffSpeedPath, JToken.FromObject(spd));
         }
+    }
+
+    private Dictionary<string, List<int>> RuntimeEncounterOverrides()
+    {
+        if (_runtimeEncounterOverrides is not null) return _runtimeEncounterOverrides;
+        var tables = new List<JObject>();
+        foreach (var key in new[] { TEncDungeon, TEncTower, TEncWorld })
+            if (_rowsByKey.TryGetValue(key, out var rows))
+            {
+                var obj = new JObject();
+                foreach (var r in rows)
+                    obj[r.RowName] = r.Baseline.DeepClone();
+                tables.Add(obj);
+            }
+        return _runtimeEncounterOverrides = EnemyRuntimeLevels.LoadEncounterOverrides(tables);
     }
 
     private void BuildEncounters()
@@ -1155,6 +1172,11 @@ public class MainViewModel : ViewModelBase
         foreach (var p in PictosCreateKit.Powers)
             if (string.Equals(p.Id, id, StringComparison.OrdinalIgnoreCase))
                 return (p.DisplayName, p.Description);
+        if (string.Equals(UnluckyMarkKit.Id, id, StringComparison.OrdinalIgnoreCase))
+            return (UnluckyMarkKit.DisplayName, UnluckyMarkKit.Description);
+        var s15 = Pictos15Registry.AllSpecs.FirstOrDefault(x =>
+            string.Equals(x.Id, id, StringComparison.OrdinalIgnoreCase));
+        if (s15 is not null) return (s15.DisplayName, s15.Description);
         string? Pick(params string[] keys)
         {
             foreach (var k in keys)

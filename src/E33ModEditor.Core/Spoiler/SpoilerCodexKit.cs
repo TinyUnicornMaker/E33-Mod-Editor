@@ -56,37 +56,11 @@ public static class SpoilerCodexKit
     /// override. Kept separate from <see cref="KnownAreaLevels"/> (which is the
     /// loot/area-ordering band, not the combat level).
     /// </summary>
-    private static readonly Dictionary<string, int> RuntimeAreaLevels = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["Spring Meadows"] = 3, ["Flying Waters"] = 8, ["Ancient Sanctuary"] = 12,
-        ["Gestral Village"] = 15, ["Esquie's Nest"] = 16, ["Stone Wave Cliffs"] = 19,
-        ["Forgotten Battlefield"] = 23, ["Monoco's Station"] = 25, ["Old Lumiere"] = 28,
-        ["Visages"] = 32, ["Sirene"] = 37, ["Sirene's Dress"] = 60, ["The Monolith"] = 43,
-        ["The Reacher"] = 58, ["The Heart of the Canvas"] = 55,
-        ["Lumiere - Act 3"] = 48, ["Frozen Hearts"] = 63,
-        ["Flying Manor"] = 83, ["Flying Cemetery"] = 55, ["The Fountain"] = 80,
-        ["Painting Workshop"] = 90, ["Renoir's Drafts"] = 91, ["Verso's Drafts"] = 86,
-        ["Sunless Cliffs"] = 92, ["The Abyss"] = 99, ["Endless Tower"] = 55,
-        ["Dark Shores"] = 68, ["Endless Night Sanctuary"] = 73, ["Dark Gestral Arena"] = 75,
-        ["The Crows"] = 65, ["Isle of the Eyes"] = 65, ["Crimson Forest"] = 60,
-        ["Red Woods"] = 60, ["Sacred River"] = 60, ["Sky Island"] = 60,
-        ["The Chosen Path"] = 60, ["Yellow Harvest"] = 21, ["Abbest Cave"] = 30,
-        ["The Small Bourgeon"] = 13, ["Stone Quarry"] = 30, ["Esoteric Ruins"] = 28,
-        ["Crushing Cavern"] = 27, ["The Carousel"] = 30, ["Coastal Cave"] = 36,
-        ["Falling Leaves"] = 41, ["Sinister Cave"] = 38, ["Many Faces"] = 32,
-        ["DLC"] = 86, ["World Map"] = 1, ["Camp"] = 1,
-    };
+    private static IReadOnlyDictionary<string, int> RuntimeAreaLevels =>
+        EnemyRuntimeLevels.AreaLevels;
 
-    /// <summary>
-    /// Rows whose display parenthetical is a sub-area that the shared area map
-    /// cannot distinguish (Sirene's Dress vs Sirene; the Paintress intro at the
-    /// foot of the Monolith vs the interior climb).
-    /// </summary>
-    private static readonly Dictionary<string, int> RuntimeRowLevels = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["SI_Glissando_Alpha"] = 60,
-        ["ML_PaintressIntro"] = 40,
-    };
+    private static IReadOnlyDictionary<string, int> RuntimeRowLevels =>
+        EnemyRuntimeLevels.RowLevels;
 
     /// <summary>Default path next to the seed packs. Old seeds are kept, so a
     /// host can hand out several seed spoilers.</summary>
@@ -210,8 +184,9 @@ public static class SpoilerCodexKit
             foreach (var prop in _stagedWeapons.Properties())
             {
                 var definitionId = prop.Value.Value<string>("DefinitionID") ?? "";
-                // Shop aliases are display-only clones of a family weapon.
-                // They are never dropped and must not appear as real weapons.
+                // Alias rows are resolvable loot/shop identities for family
+                // weapons, but the canonical tier-list row remains the codex
+                // weapon entry (field drop ids are mapped back below).
                 if (definitionId.Length > 0 && !WeaponFamilyIdentityKit.IsShopAlias(definitionId))
                     _weaponDefinitionIds.Add(definitionId);
             }
@@ -238,6 +213,8 @@ public static class SpoilerCodexKit
                     .Concat(E33ModEditor.Core.BombPictosKit.CreatedPictos)
                     .Concat(E33ModEditor.Core.ReviveDebuffKit.CreatedPictos)
                     .Concat(E33ModEditor.Core.PictosCreateKit.HitBurn.Select(p => (p.Id, p.DisplayName)))
+                    .Concat(E33ModEditor.Core.UnluckyMarkKit.CreatedPictos)
+                    .Concat(E33ModEditor.Core.Pictos15Registry.CreatedPictos)
                     .Concat(new[]
                     {
                         (E33ModEditor.Core.SpecialPictosKit.AliciaId, "Alicia's Suffering"),
@@ -287,7 +264,8 @@ public static class SpoilerCodexKit
                 enemiesVanilla.Add(BuildEnemy(prop.Name, row, "vanilla"));
             }
 
-            BuildSourceIndex(chests, enemiesMod);
+            var shops = BuildShops();
+            BuildSourceIndex(chests, enemiesMod, shops);
 
             // Every item that appears anywhere, including category members
             // without a DT_jRPG_Items row (mod-created variants).
@@ -320,7 +298,7 @@ public static class SpoilerCodexKit
             var meta = new JObject
             {
                 ["title"] = "Expedition 33 — Spoiler Codex",
-                ["subtitle"] = "Every Nevron. Every drop. Every chest.",
+                ["subtitle"] = "Every Nevron. Every drop. Every chest. Every shop.",
                 ["generated"] = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture),
                 ["seed"] = _seed,
                 ["pack"] = pack,
@@ -331,6 +309,7 @@ public static class SpoilerCodexKit
                     ["enemiesVanilla"] = enemiesVanilla.Count,
                     ["enemiesMod"] = enemiesMod.Count,
                     ["chests"] = chests.Count,
+                    ["shops"] = shops.Count,
                     ["items"] = itemsOut.Count,
                     ["pictos"] = pictos.Count,
                     ["weapons"] = weapons.Count,
@@ -357,7 +336,7 @@ public static class SpoilerCodexKit
                 {
                     "Effective stats are archetype[level] × EnemyScaling, the formula FL_EnemyScalingHelpers.ComputeCharacterStats uses at runtime.",
                     "Raw EnemyStats are shown for reference. Placeholder rows (HP 1 / ATK 0) are normal.",
-                    "Chest and enemy drops are read from the staged tables for this seed, not from the base tables.",
+                    "Chest loot, enemy drops and shop stock are read from the staged tables for this seed; fixed story grants are read from the staged dialogue, quest and starter data.",
                     "Enemy areas come from the curated enemy names, with special rows bucketed as World Map, DLC, Summons or Cut Content.",
                 },
             };
@@ -374,6 +353,7 @@ public static class SpoilerCodexKit
                     ["vanilla"] = SortEnemies(enemiesVanilla),
                 },
                 ["chests"] = SortChests(chests, areaOrder),
+                ["shops"] = shops,
                 ["items"] = itemsOut,
                 ["pictos"] = pictos,
                 ["weapons"] = weapons,
@@ -438,8 +418,9 @@ public static class SpoilerCodexKit
                     if (weightTotal <= 0) weightTotal = 1;
                     foreach (var entry in entryRows)
                     {
-                        var itemId = entry.Value<string>("ItemID") ?? "";
-                        if (itemId.Length == 0) continue;
+                        var lootId = entry.Value<string>("ItemID") ?? "";
+                        if (lootId.Length == 0) continue;
+                        var itemId = WeaponFamilyIdentityKit.CanonicalId(lootId);
                         var weight = entry.Value<double?>("Weight") ?? 1.0;
                         var effective = entryRows.Count > 1 ? chance * Math.Max(0.0, weight) / weightTotal : chance;
                         var item = ItemBase(itemId);
@@ -470,6 +451,115 @@ public static class SpoilerCodexKit
                 ["cut"] = cut,
                 ["drops"] = drops,
             };
+        }
+
+        // ── shops ────────────────────────────────────────────────────────
+
+        private JArray BuildShops()
+        {
+            var shops = new List<JObject>();
+            var files = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            void Collect(string root)
+            {
+                if (!Directory.Exists(root)) return;
+                foreach (var path in Directory.EnumerateFiles(root, "DT_Merchant_*.uasset", SearchOption.AllDirectories)
+                             .OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
+                {
+                    var id = Path.GetFileNameWithoutExtension(path);
+                    if (!files.ContainsKey(id)) files[id] = path;
+                }
+            }
+            Collect(_modDir);
+            if (files.Count == 0)
+                Collect(Path.Combine(EditorPaths.RepoRoot, "work", "tables"));
+
+            foreach (var (id, path) in files.OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase))
+            {
+                var rows = DumpAsset(path);
+                if (rows is null) continue;
+                var shop = BuildShop(id, rows, null);
+                if (shop is not null) shops.Add(shop);
+            }
+
+            if (shops.Count == 0)
+            {
+                foreach (var group in _catalog.Checks
+                             .Where(c => c.Source == "Merchant")
+                             .GroupBy(c => c.Id, StringComparer.OrdinalIgnoreCase)
+                             .OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase))
+                {
+                    var check = group.First();
+                    var rows = new JObject();
+                    foreach (var slot in check.Slots)
+                    {
+                        if (slot.ItemId.Length == 0) continue;
+                        rows[slot.ItemId] = new JObject
+                        {
+                            ["ItemRowName"] = slot.ItemId,
+                            ["Quantity"] = slot.Quantity,
+                        };
+                    }
+                    var shop = BuildShop(check.MerchantFile.Length > 0 ? check.MerchantFile : group.Key,
+                        rows, check);
+                    if (shop is not null) shops.Add(shop);
+                }
+            }
+
+            return JArray.FromObject(shops);
+        }
+
+        private JObject BuildShop(string id, JObject rows, LootCatalog.Check? check)
+        {
+            var display = check?.DisplayName ?? "";
+            if (string.IsNullOrWhiteSpace(display))
+                display = LootCatalog.MerchantNames.GetValueOrDefault(
+                    id, Humanize(id.Replace("DT_Merchant_", "", StringComparison.Ordinal)));
+            var tier = check?.Tier ?? LootCatalog.MerchantTiers.GetValueOrDefault(id, 2);
+            var level = check?.AreaLevel ?? ((Math.Max(1, tier) - 1) * 20 + 10);
+            var area = ShopArea(display);
+            var stock = new JArray();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var prop in rows.Properties())
+            {
+                if (prop.Value is not JObject row) continue;
+                var rawId = row.Value<string>("ItemRowName") ?? "";
+                if (rawId.Length == 0 || rawId.Equals("None", StringComparison.OrdinalIgnoreCase))
+                    rawId = prop.Name;
+                var itemId = WeaponFamilyIdentityKit.CanonicalId(rawId);
+                if (itemId.Length == 0 || !seen.Add(itemId)) continue;
+                var item = ItemBase(itemId);
+                var qty = row.Value<int?>("Quantity") ?? 1;
+                if (qty < 1) qty = 1;
+                var buy = item["buy"];
+                var priceOverride = row.Value<int?>("PriceOverride") ?? -1;
+                var price = priceOverride >= 0
+                    ? new JValue(priceOverride)
+                    : buy is JValue { Type: JTokenType.Integer or JTokenType.Float } ? buy.DeepClone() : JValue.CreateNull();
+                stock.Add(new JObject
+                {
+                    ["id"] = itemId,
+                    ["name"] = item.Value<string>("name") ?? itemId,
+                    ["type"] = item.Value<string>("type") ?? "Unknown",
+                    ["qty"] = qty,
+                    ["price"] = price,
+                });
+            }
+            return new JObject
+            {
+                ["id"] = id,
+                ["name"] = display,
+                ["area"] = area,
+                ["tier"] = tier,
+                ["level"] = level,
+                ["stock"] = stock,
+            };
+        }
+
+        private static string ShopArea(string display)
+        {
+            var open = display.LastIndexOf('(');
+            var close = display.LastIndexOf(')');
+            return open >= 0 && close > open ? display[(open + 1)..close].Trim() : display;
         }
 
         // ── enemies ──────────────────────────────────────────────────────
@@ -560,8 +650,9 @@ public static class SpoilerCodexKit
             if (row["PossibleLoot"] is JArray loot)
                 foreach (var entry in loot.OfType<JObject>())
                 {
-                    var itemId = (entry["Item"] as JObject)?.Value<string>("RowName") ?? "";
-                    if (itemId.Length == 0) continue;
+                    var lootId = (entry["Item"] as JObject)?.Value<string>("RowName") ?? "";
+                    if (lootId.Length == 0) continue;
+                    var itemId = WeaponFamilyIdentityKit.CanonicalId(lootId);
                     var item = ItemBase(itemId);
                     drops.Add(new JObject
                     {
@@ -724,7 +815,7 @@ public static class SpoilerCodexKit
 
         // ── sources ──────────────────────────────────────────────────────
 
-        private void BuildSourceIndex(JArray chests, JArray enemies)
+        private void BuildSourceIndex(JArray chests, JArray enemies, JArray shops)
         {
             foreach (var chestToken in chests.OfType<JObject>())
             {
@@ -769,6 +860,74 @@ public static class SpoilerCodexKit
                         ["cut"] = enemyCut,
                     });
                 }
+            }
+
+            foreach (var shop in shops.OfType<JObject>())
+            {
+                if (shop["stock"] is not JArray stock) continue;
+                var shopName = shop.Value<string>("name") ?? "";
+                var shopArea = shop.Value<string>("area") ?? "";
+                var shopLevel = shop.Value<int?>("level") ?? 0;
+                foreach (var entry in stock.OfType<JObject>())
+                {
+                    var id = entry.Value<string>("id") ?? "";
+                    if (id.Length == 0) continue;
+                    AddSource(id, new JObject
+                    {
+                        ["kind"] = "Merchant",
+                        ["name"] = shopName,
+                        ["area"] = shopArea,
+                        ["level"] = shopLevel,
+                        ["chance"] = 100.0,
+                        ["qty"] = entry.Value<int?>("qty") ?? 1,
+                        ["cut"] = false,
+                    });
+                }
+            }
+
+            // Fixed story grants live outside the loot tables: starter weapons,
+            // dialogue/tournament rewards and the remaining fixed quest rewards.
+            var story = DialogueRewardKit.ReadStagedStoryGrants(_modDir);
+            foreach (var grant in story.Grants)
+            {
+                AddSource(grant.ItemId, new JObject
+                {
+                    ["kind"] = "Dialogue",
+                    ["name"] = grant.Grant,
+                    ["area"] = grant.Where,
+                    ["level"] = 0,
+                    ["chance"] = 100.0,
+                    ["qty"] = 1,
+                    ["cut"] = false,
+                });
+            }
+            foreach (var (itemId, owner, joinTier) in RandomizerKit.StarterWeaponGrants)
+            {
+                AddSource(itemId, new JObject
+                {
+                    ["kind"] = "Starter",
+                    ["name"] = $"{owner}'s starting weapon",
+                    ["area"] = $"Starting kit · joins at T{joinTier}",
+                    ["level"] = 0,
+                    ["chance"] = 100.0,
+                    ["qty"] = 1,
+                    ["cut"] = false,
+                });
+            }
+            foreach (var itemId in RandomizerKit.FixedQuestRewardIds)
+            {
+                var canonical = WeaponFamilyIdentityKit.CanonicalId(itemId);
+                if (story.ReplacedOriginals.Contains(canonical)) continue;
+                AddSource(canonical, new JObject
+                {
+                    ["kind"] = "Quest",
+                    ["name"] = "White Nevron quest reward",
+                    ["area"] = "Fixed quest grant",
+                    ["level"] = 0,
+                    ["chance"] = 100.0,
+                    ["qty"] = 1,
+                    ["cut"] = false,
+                });
             }
         }
 
@@ -834,6 +993,7 @@ public static class SpoilerCodexKit
 
         private JObject ItemBase(string id)
         {
+            id = WeaponFamilyIdentityKit.CanonicalId(id);
             if (_itemCache.TryGetValue(id, out var cached)) return cached;
             _catalog.Items.TryGetValue(id, out var info);
             var raw = _rawItems[id] as JObject;
@@ -995,6 +1155,8 @@ public static class SpoilerCodexKit
                 var actual = StatMultipliers((_rawItems[id] as JObject)?["Pictos_ItemStats"] as JObject);
                 var effect = _passiveEffects[id] as JObject;
                 var created = _pictosCreated.GetValueOrDefault(id);
+                var spec15 = Pictos15Registry.AllSpecs.FirstOrDefault(s =>
+                    string.Equals(s.Id, id, StringComparison.Ordinal));
                 var cut = baseItem.Value<bool?>("cut") == true;
                 // The staged string tables are the source of truth for modded
                 // pictos; the created-CSV text is only a fallback for stages
@@ -1009,6 +1171,7 @@ public static class SpoilerCodexKit
                 var description = FirstNonEmpty(
                     ItemDescription(id),
                     created?.Description,
+                    spec15?.Description,
                     baseItem.Value<string>("description"));
                 var createdFlag = created is not null || ((_rawItems[id] as JObject) is null && !cut);
 
@@ -1020,11 +1183,13 @@ public static class SpoilerCodexKit
                     ["tier"] = TierToken(TierOf("Pictos", id)),
                     ["cut"] = cut,
                     ["created"] = createdFlag,
-                    ["group"] = created?.Group ?? "",
+                    ["group"] = FirstNonEmpty(created?.Group,
+                        spec15 is null ? "" : string.Join(" · ", spec15.Tags)),
                     ["multipliers"] = multipliers,
                     ["actual"] = actual,
                     ["chromaMultiplier"] = defs?["ChromaValueMultiplier"]?.DeepClone() ?? JValue.CreateNull(),
-                    ["luminaCost"] = effect?["LuminaCost"]?.DeepClone() ?? JValue.CreateNull(),
+                    ["luminaCost"] = effect?["LuminaCost"]?.DeepClone()
+                                    ?? (spec15 is not null ? new JValue(spec15.LuminaCost) : JValue.CreateNull()),
                     ["unlockSteps"] = effect?["LuminaUnlockStepsCount"]?.DeepClone() ?? JValue.CreateNull(),
                     ["sources"] = SourcesFor(id),
                 });

@@ -43,6 +43,9 @@ public static class LocalizationKit
         ["BUFF_SuperSonic_Description"] = "Speed increased by 100%.",
         ["BUFF_RuptureShot_Name"] = "Rupture Shot",
         ["BUFF_UnoPuncho_Name"] = "Uno Puncho",
+        ["BUFF_UnluckyMark_Name"] = "Unlucky Mark",
+        ["BUFF_UnluckyMark_Description"] =
+            "Using a Skill that costs exactly 13 AP applies Mark to all enemies.",
         ["BATTLETOOLTIP_GradientOvercharge_Template"] = "{skill}: {char} deals {value}% more damage this turn.",
     };
 

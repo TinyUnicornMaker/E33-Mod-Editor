@@ -45,7 +45,7 @@ internal static class AppLocalization
     {
         "Easy" => T("Enemy stat bonuses are 25% weaker than the Expedition Infinity preset; normal defense windows. Includes instant Picto mastery."),
         "Gentler" => T("Enemy stat bonuses are 25% weaker than the Expedition Infinity preset; normal defense windows. Includes instant Picto mastery."),
-        "Brutal" => T("Enemy HP bonus is doubled and speed/attack bonuses are 50% stronger than the Expedition Infinity preset; half Lumina."),
+        "Brutal" => T("Enemy HP bonus is doubled and attack bonuses are 50% stronger than the Expedition Infinity preset; half Lumina."),
         "Custom" => T("Your own custom settings."),
         _ => T("Standard Expedition Infinity combat and progression."),
     };
@@ -110,8 +110,8 @@ internal static class AppLocalization
                 ["vanilla 0.22"] = "origine 0,22",
                 ["Packed {0} ({1} edits) into {2}"] = "Pack {0} créé ({1} modifications) dans {2}",
                 ["Packed {0} ({1} edits); library {2}; installed in {3}"] = "Pack {0} créé ({1} modifications) ; bibliothèque {2} ; installé dans {3}",
-                ["Max AP 21 · 3 consecutive turns · max Foretell 30 · max shields 5 · burn 0.0975 / 0.01 / 3 turns · crit addend 1.5 with crit-rate scaling. Use the full editor for experimental changes."] =
-                    "AP max 21 · 3 tours consécutifs · Prévision max 30 · boucliers max 5 · brûlure 0,0975 / 0,01 / 3 tours · bonus critique 1,5 avec mise à l'échelle du taux critique. Utilisez l'éditeur complet pour les changements expérimentaux.",
+                ["Max AP 21 · 3 consecutive turns · max Foretell 30 · max shields 5 · burn 0.0975 / 0.01 / 3 turns · crit base ×1.25 with +0.005× per crit rate above 100%. Use the full editor for experimental changes."] =
+                    "AP max 21 · 3 tours consécutifs · Prévision max 30 · boucliers max 5 · brûlure 0,0975 / 0,01 / 3 tours · base critique ×1,25 avec +0,005× par point de taux critique au-dessus de 100 %. Utilisez l'éditeur complet pour les changements expérimentaux.",
                 ["Build a seed pack for Expedition Infinity."] = "Créez un pack de graine pour Expedition Infinity.",
                 ["Core movesets, pictos and weapons are always included. The seed controls loot, stats and encounters."] =
                     "Les compétences, pictos et armes de base sont toujours inclus. La graine contrôle le butin, les statistiques et les rencontres.",
@@ -243,6 +243,14 @@ internal static class AppLocalization
                 ["Adds extra enemies to regular encounters. Experimental."] =
                     "Ajoute des ennemis aux rencontres normales. Expérimental.",
                 ["Re-roll encounters"] = "Relancer les rencontres",
+                ["Encounters"] =
+                    "Rencontres",
+                ["Random Nevron encounters are included in every 1.5.0 seed. Eligible fights re-roll from 16 possible tier-capped rosters on each battle start; bosses, alphas and scripted fights stay vanilla."] =
+                    "Les rencontres aléatoires avec les Nevrons sont incluses dans chaque graine 1.5.0. Les combats éligibles tirent au sort parmi 16 compositions possibles plafonnées par palier à chaque début de combat ; les boss, alphas et combats scénarisés restent d'origine.",
+                ["Random encounters"] =
+                    "Rencontres aléatoires",
+                ["Re-rolls eligible Nevron encounters on every battle start. Turn off only in a custom profile."] =
+                    "Relance les rencontres de Nevrons éligibles à chaque début de combat. Ne désactivez que dans un profil personnalisé.",
                 ["Picks a fresh encounter each time a battle starts. Experimental."] =
                     "Choisit une nouvelle rencontre à chaque début de combat. Expérimental.",
                 ["All off: the seed changes nothing; core content and Balance/QoL still apply."] =
@@ -343,6 +351,18 @@ internal static class AppLocalization
                 ["Skill points gained per level."] = "Points de compétence gagnés par niveau.",
                 ["Lumina points per level"] = "Points de Lumina par niveau",
                 ["Lumina gained per level."] = "Lumina gagnés par niveau.",
+                ["Limit equipped Lumina by level"] = "Limiter les Lumina équipées par niveau",
+                ["Max equipped Luminas per level"] = "Lumina équipées max. par niveau",
+                ["Caps manually equipped Lumina passives per character. Off is vanilla."] =
+                    "Plafonne les Lumina équipées manuellement par personnage. Désactivé = vanille.",
+                ["Per-character cap on manually equipped Lumina passives: level × this value. Worn Picto passives are not counted."] =
+                    "Plafond par personnage des Lumina équipées manuellement : niveau × cette valeur. Les passifs des Pictos portés ne comptent pas.",
+                ["Equipped Lumina cap count"] = "Nombre max. de Lumina équipées par palier",
+                ["Equipped Lumina cap level step"] = "Niveaux par palier de limite",
+                ["Number of manually equipped Lumina passives allowed per cap step. Default 1."] =
+                    "Nombre de Lumina équipées manuellement autorisées par palier. Par défaut 1.",
+                ["Character levels per cap step: 1 = per level (default), 3 = one Lumina per 3 levels (Hard)."] =
+                    "Niveaux de personnage par palier : 1 = par niveau (défaut), 3 = une Lumina tous les 3 niveaux (Difficile).",
                 ["Player power"] = "Puissance du joueur",
                 ["Multipliers on the normal level curves. 1.0 is intended."] =
                     "Multiplicateurs sur les courbes de niveau normales. 1,0 est la valeur prévue.",
@@ -469,8 +489,8 @@ internal static class AppLocalization
                 ["Stats only"] = "Statistiques uniquement",
                 ["Regular enemy stats are 25% lower than the Expedition Infinity preset; normal defense windows."] =
                     "Les stats des ennemis normaux sont 25 % inférieures au profil Expedition Infinity ; fenêtres de défense normales.",
-                ["Enemy HP is doubled and speed/attack are 50% higher than the Expedition Infinity preset; half lumina."] =
-                    "Les PV des ennemis sont doublés et leur vitesse/attaque sont 50 % supérieures au profil Expedition Infinity ; moitié moins de Lumina.",
+                ["Enemy HP is doubled and attack is 50% higher than the Expedition Infinity preset; half lumina."] =
+                    "Les PV des ennemis sont doublés et leur attaque est 50 % supérieure au profil Expedition Infinity ; moitié moins de Lumina.",
                 ["Standard combat; only loot rolls change."] =
                     "Combat standard ; seuls les tirages de butin changent.",
                 ["Standard combat; only enemy and weapon stats change."] =
@@ -564,14 +584,14 @@ internal static class AppLocalization
                 ["Easy"] = "Facile",
                 ["Enemy stat bonuses are 25% weaker than the Expedition Infinity preset; normal defense windows. Includes instant Picto mastery."] =
                     "Les bonus de stats des Nevrons sont 25 % plus faibles que le profil Expedition Infinity ; fenêtres de défense normales. Inclut la maîtrise immédiate des pictos.",
-                ["Enemy HP bonus is doubled and speed/attack bonuses are 50% stronger than the Expedition Infinity preset; half Lumina."] =
-                    "Le bonus de PV est doublé et les bonus de vitesse/attaque sont 50 % plus forts que le profil Expedition Infinity ; moitié moins de Lumina.",
+                ["Enemy HP bonus is doubled and attack bonuses are 50% stronger than the Expedition Infinity preset; half Lumina."] =
+                    "Le bonus de PV est doublé et le bonus d'attaque est 50 % plus fort que le profil Expedition Infinity ; moitié moins de Lumina.",
                 ["Adjust Lumina drops"] = "Ajuster les Lumina",
                 ["× (0.5 = half, 2 = double)"] = "× (0,5 = moitié, 2 = double)",
                 ["0.5 halves regular Lumina drops; 2 doubles them. Dialogue rewards are not changed."] =
                     "0,5 divise par deux les Lumina normaux ; 2 les double. Les récompenses de dialogue sont inchangées.",
-                ["Max AP 21 · 3 consecutive turns · max Foretell 30 · max shields 5 · burn 0.0975 / 0.01 / 3 turns · crit addend 1.5 with crit-rate scaling. These values are fixed in the generator."] =
-                    "AP max 21 · 3 tours consécutifs · Présage max 30 · max. 5 boucliers · brûlure 0,0975 / 0,01 / 3 tours · bonus critique 1,5 avec mise à l'échelle du taux critique. Ces valeurs sont fixes dans le générateur.",
+                ["Max AP 21 · 3 consecutive turns · max Foretell 30 · max shields 5 · burn 0.0975 / 0.01 / 3 turns · crit base ×1.25 with +0.005× per crit rate above 100%. These values are fixed in the generator."] =
+                    "AP max 21 · 3 tours consécutifs · Présage max 30 · max. 5 boucliers · brûlure 0,0975 / 0,01 / 3 tours · base critique ×1,25 avec +0,005× par point de taux critique au-dessus de 100 %. Ces valeurs sont fixes dans le générateur.",
                 ["Regular Nevrons"] = "Nevrons normaux",
                 ["Bosses"] = "Boss",
                 ["Rolled stat bands and extra adjustments for regular Nevrons."] =
@@ -766,6 +786,14 @@ internal static class AppLocalization
                 ["Adds extra enemies to regular encounters. Experimental."] =
                     "Dodaje wrogów do zwykłych walk. Funkcja eksperymentalna.",
                 ["Re-roll encounters"] = "Losuj walki ponownie",
+                ["Encounters"] =
+                    "Walki",
+                ["Random Nevron encounters are included in every 1.5.0 seed. Eligible fights re-roll from 16 possible tier-capped rosters on each battle start; bosses, alphas and scripted fights stay vanilla."] =
+                    "Losowe walki z Nevronami są uwzględnione w każdym ziarnie 1.5.0. Kwalifikujące się walki przy każdym rozpoczęciu losują jedną z 16 możliwych grup o rozmiarze ograniczonym poziomem; bossowie, alfy i walki fabularne pozostają bez zmian.",
+                ["Random encounters"] =
+                    "Losowe walki",
+                ["Re-rolls eligible Nevron encounters on every battle start. Turn off only in a custom profile."] =
+                    "Losuje od nowa kwalifikujące się walki z Nevronami przy każdym rozpoczęciu walki. Wyłącz tylko w profilu własnym.",
                 ["Picks a fresh encounter each time a battle starts. Experimental."] =
                     "Wybierze nową walkę przy każdym rozpoczęciu. Funkcja eksperymentalna.",
                 ["All off: the seed changes nothing; core content and Balance/QoL still apply."] =
@@ -857,6 +885,18 @@ internal static class AppLocalization
                 ["Skill points gained per level."] = "Punkty umiejętności zdobywane na poziom.",
                 ["Lumina points per level"] = "Punkty Luminy na poziom",
                 ["Lumina gained per level."] = "Lumina zdobywana na poziom.",
+                ["Limit equipped Lumina by level"] = "Ogranicz liczbę Lumina według poziomu",
+                ["Max equipped Luminas per level"] = "Maks. Lumina na poziom",
+                ["Caps manually equipped Lumina passives per character. Off is vanilla."] =
+                    "Ogranicza ręcznie założone Lumina na postać. Wyłączone = wanilia.",
+                ["Per-character cap on manually equipped Lumina passives: level × this value. Worn Picto passives are not counted."] =
+                    "Limit ręcznie założonych Lumina na postać: poziom × ta wartość. Pasywki z założonych Piktosów się nie liczą.",
+                ["Equipped Lumina cap count"] = "Liczba Lumina na krok limitu",
+                ["Equipped Lumina cap level step"] = "Poziomy na krok limitu",
+                ["Number of manually equipped Lumina passives allowed per cap step. Default 1."] =
+                    "Liczba ręcznie założonych Lumina dozwolonych na krok limitu. Domyślnie 1.",
+                ["Character levels per cap step: 1 = per level (default), 3 = one Lumina per 3 levels (Hard)."] =
+                    "Poziomy postaci na krok limitu: 1 = na poziom (domyślnie), 3 = jedna Lumina na 3 poziomy (Trudny).",
                 ["Player power"] = "Siła gracza",
                 ["Multipliers on the normal level curves. 1.0 is intended."] =
                     "Mnożniki normalnych krzywych poziomów. 1,0 to wartość docelowa.",
@@ -978,8 +1018,8 @@ internal static class AppLocalization
                 ["× (0.5 = half)"] = "× (0,5 = połowa)",
                 ["Regular enemy stats are 25% lower than the Expedition Infinity preset; normal defense windows."] =
                     "Statystyki zwykłych wrogów są o 25% niższe niż w profilu Expedition Infinity; normalne okna obrony.",
-                ["Enemy HP is doubled and speed/attack are 50% higher than the Expedition Infinity preset; half lumina."] =
-                    "HP wrogów jest podwojone, a szybkość i atak są o 50% wyższe niż w profilu Expedition Infinity; połowa Luminy.",
+                ["Enemy HP is doubled and attack is 50% higher than the Expedition Infinity preset; half lumina."] =
+                    "HP wrogów jest podwojone, a atak jest o 50% wyższy niż w profilu Expedition Infinity; połowa Luminy.",
                 ["Standard combat; only loot rolls change."] =
                     "Standardowa walka; zmieniają się tylko losy łupu.",
                 ["Standard combat; only enemy and weapon stats change."] =
@@ -1021,8 +1061,8 @@ internal static class AppLocalization
                 ["Game files not found in that folder."] = "Nie znaleziono plików gry w tym folderze.",
                 ["Install folder (created if missing)"] = "Folder instalacji (tworzony, jeśli go nie ma)",
                 ["Install folder is not writable."] = "Folder instalacji nie pozwala na zapis.",
-                ["Max AP 21 · 3 consecutive turns · max Foretell 30 · max shields 5 · burn 0.0975 / 0.01 / 3 turns · crit addend 1.5 with crit-rate scaling. Use the full editor for experimental changes."] =
-                    "Maks. AP 21 · 3 tury pod rząd · maks. Przepowiednia 30 · maks. tarcze 5 · podpalenie 0,0975 / 0,01 / 3 tury · bonus kryta 1,5 ze skalowaniem od szansy kryta. Do eksperymentów użyj pełnego edytora.",
+                ["Max AP 21 · 3 consecutive turns · max Foretell 30 · max shields 5 · burn 0.0975 / 0.01 / 3 turns · crit base ×1.25 with +0.005× per crit rate above 100%. Use the full editor for experimental changes."] =
+                    "Maks. AP 21 · 3 tury pod rząd · maks. Przepowiednia 30 · maks. tarcze 5 · podpalenie 0,0975 / 0,01 / 3 tury · baza kryta ×1,25 z +0,005× za punkt szansy kryta powyżej 100%. Do eksperymentów użyj pełnego edytora.",
                 ["New seed"] = "Nowe ziarno",
                 ["Profile loaded."] = "Profil wczytany.",
                 ["Profile saved."] = "Profil zapisany.",
@@ -1091,14 +1131,14 @@ internal static class AppLocalization
                 ["Easy"] = "Łatwy",
                 ["Enemy stat bonuses are 25% weaker than the Expedition Infinity preset; normal defense windows. Includes instant Picto mastery."] =
                     "Bonusy statystyk Nevronów są o 25% słabsze niż w profilu Expedition Infinity; normalne okna obrony. Obejmuje natychmiastowe mistrzostwo pictosów.",
-                ["Enemy HP bonus is doubled and speed/attack bonuses are 50% stronger than the Expedition Infinity preset; half Lumina."] =
-                    "Bonus HP jest podwojony, a bonusy szybkości/ataku są o 50% silniejsze niż w profilu Expedition Infinity; połowa Luminy.",
+                ["Enemy HP bonus is doubled and attack bonuses are 50% stronger than the Expedition Infinity preset; half Lumina."] =
+                    "Bonus HP jest podwojony, a bonus ataku jest o 50% silniejszy niż w profilu Expedition Infinity; połowa Luminy.",
                 ["Adjust Lumina drops"] = "Dostosuj Luminy",
                 ["× (0.5 = half, 2 = double)"] = "× (0,5 = połowa, 2 = podwójnie)",
                 ["0.5 halves regular Lumina drops; 2 doubles them. Dialogue rewards are not changed."] =
                     "0,5 zmniejsza o połowę zwykłe Luminy; 2 podwaja je. Nagrody z dialogów pozostają bez zmian.",
-                ["Max AP 21 · 3 consecutive turns · max Foretell 30 · max shields 5 · burn 0.0975 / 0.01 / 3 turns · crit addend 1.5 with crit-rate scaling. These values are fixed in the generator."] =
-                    "Maks. AP 21 · 3 tury pod rząd · maks. Przepowiednia 30 · maks. 5 osłon · płonięcie 0,0975 / 0,01 / 3 tury · bonus kryta 1,5 ze skalowaniem od szansy kryta. Te wartości są stałe w generatorze.",
+                ["Max AP 21 · 3 consecutive turns · max Foretell 30 · max shields 5 · burn 0.0975 / 0.01 / 3 turns · crit base ×1.25 with +0.005× per crit rate above 100%. These values are fixed in the generator."] =
+                    "Maks. AP 21 · 3 tury pod rząd · maks. Przepowiednia 30 · maks. 5 osłon · płonięcie 0,0975 / 0,01 / 3 tury · baza kryta ×1,25 z +0,005× za punkt szansy kryta powyżej 100%. Te wartości są stałe w generatorze.",
                 ["Regular Nevrons"] = "Zwykłe Nevrony",
                 ["Bosses"] = "Bossowie",
                 ["Rolled stat bands and extra adjustments for regular Nevrons."] =
@@ -1292,6 +1332,14 @@ internal static class AppLocalization
                 ["Adds extra enemies to regular encounters. Experimental."] =
                     "Добавляет врагов в обычные бои. Экспериментально.",
                 ["Re-roll encounters"] = "Перебрасывать встречи",
+                ["Encounters"] =
+                    "Встречи",
+                ["Random Nevron encounters are included in every 1.5.0 seed. Eligible fights re-roll from 16 possible tier-capped rosters on each battle start; bosses, alphas and scripted fights stay vanilla."] =
+                    "Случайные встречи с Невронами включены в каждое зерно 1.5.0. Подходящие бои при каждом начале заново выбирают один из 16 возможных составов с ограничением по уровню; боссы, альфы и сюжетные бои остаются без изменений.",
+                ["Random encounters"] =
+                    "Случайные встречи",
+                ["Re-rolls eligible Nevron encounters on every battle start. Turn off only in a custom profile."] =
+                    "Перебрасывает подходящие встречи с Невронами при каждом начале боя. Отключайте только в собственном профиле.",
                 ["Picks a fresh encounter each time a battle starts. Experimental."] =
                     "Выбирает новую встречу при каждом начале боя. Экспериментально.",
                 ["All off: the seed changes nothing; core content and Balance/QoL still apply."] =
@@ -1383,6 +1431,18 @@ internal static class AppLocalization
                 ["Skill points gained per level."] = "Очки навыков, получаемые за уровень.",
                 ["Lumina points per level"] = "Очки Люмины за уровень",
                 ["Lumina gained per level."] = "Люмина, получаемая за уровень.",
+                ["Limit equipped Lumina by level"] = "Ограничить Люмину по уровню",
+                ["Max equipped Luminas per level"] = "Макс. Люмин на уровень",
+                ["Caps manually equipped Lumina passives per character. Off is vanilla."] =
+                    "Ограничивает вручную надетые Люмины на персонажа. Выкл. — ваниль.",
+                ["Per-character cap on manually equipped Lumina passives: level × this value. Worn Picto passives are not counted."] =
+                    "Лимит вручную надетых Люмин на персонажа: уровень × это значение. Пассивы надетых Пикто не учитываются.",
+                ["Equipped Lumina cap count"] = "Количество Люмин на шаг лимита",
+                ["Equipped Lumina cap level step"] = "Уровней на шаг лимита",
+                ["Number of manually equipped Lumina passives allowed per cap step. Default 1."] =
+                    "Количество вручную надетых Люмин на шаг лимита. По умолчанию 1.",
+                ["Character levels per cap step: 1 = per level (default), 3 = one Lumina per 3 levels (Hard)."] =
+                    "Уровней персонажа на шаг лимита: 1 = за уровень (по умолчанию), 3 = одна Люмина за 3 уровня (Сложный).",
                 ["Player power"] = "Сила игрока",
                 ["Multipliers on the normal level curves. 1.0 is intended."] =
                     "Множители обычных кривых уровней. 1,0 — задуманное значение.",
@@ -1499,8 +1559,8 @@ internal static class AppLocalization
                 ["Stats only"] = "Только характеристики",
                 ["Regular enemy stats are 25% lower than the Expedition Infinity preset; normal defense windows."] =
                     "Характеристики обычных врагов на 25% ниже, чем в профиле Expedition Infinity; обычные окна защиты.",
-                ["Enemy HP is doubled and speed/attack are 50% higher than the Expedition Infinity preset; half lumina."] =
-                    "HP врагов удвоено, а скорость и атака на 50% выше, чем в профиле Expedition Infinity; половина Люмины.",
+                ["Enemy HP is doubled and attack is 50% higher than the Expedition Infinity preset; half lumina."] =
+                    "HP врагов удвоено, а атака на 50% выше, чем в профиле Expedition Infinity; половина Люмины.",
                 ["Standard combat; only loot rolls change."] =
                     "Обычный бой; меняются только результаты добычи.",
                 ["Standard combat; only enemy and weapon stats change."] =
@@ -1594,14 +1654,14 @@ internal static class AppLocalization
                 ["Easy"] = "Лёгкий",
                 ["Enemy stat bonuses are 25% weaker than the Expedition Infinity preset; normal defense windows. Includes instant Picto mastery."] =
                     "Бонусы характеристик Невронов на 25% слабее, чем в профиле Expedition Infinity; обычные окна защиты. Включает мгновенное мастерство пиктосов.",
-                ["Enemy HP bonus is doubled and speed/attack bonuses are 50% stronger than the Expedition Infinity preset; half Lumina."] =
-                    "Бонус HP удвоен, а бонусы скорости/атаки на 50% сильнее, чем в профиле Expedition Infinity; половина Люмины.",
+                ["Enemy HP bonus is doubled and attack bonuses are 50% stronger than the Expedition Infinity preset; half Lumina."] =
+                    "Бонус HP удвоен, а бонус атаки на 50% сильнее, чем в профиле Expedition Infinity; половина Люмины.",
                 ["Adjust Lumina drops"] = "Настроить Люмину",
                 ["× (0.5 = half, 2 = double)"] = "× (0,5 = половина, 2 = вдвое)",
                 ["0.5 halves regular Lumina drops; 2 doubles them. Dialogue rewards are not changed."] =
                     "0,5 уменьшает обычную Люмину вдвое; 2 удваивает её. Награды из диалогов не меняются.",
-                ["Max AP 21 · 3 consecutive turns · max Foretell 30 · max shields 5 · burn 0.0975 / 0.01 / 3 turns · crit addend 1.5 with crit-rate scaling. These values are fixed in the generator."] =
-                    "Макс. ОД 21 · 3 хода подряд · макс. предвестье 30 · макс. 5 щитов · ожог 0,0975 / 0,01 / 3 хода · бонус крита 1,5 с масштабированием от шанса крита. Эти значения фиксированы в генераторе.",
+                ["Max AP 21 · 3 consecutive turns · max Foretell 30 · max shields 5 · burn 0.0975 / 0.01 / 3 turns · crit base ×1.25 with +0.005× per crit rate above 100%. These values are fixed in the generator."] =
+                    "Макс. ОД 21 · 3 хода подряд · макс. предвестье 30 · макс. 5 щитов · ожог 0,0975 / 0,01 / 3 хода · база крита ×1,25 с +0,005× за процент шанса крита выше 100%. Эти значения фиксированы в генераторе.",
                 ["Regular Nevrons"] = "Обычные Невроны",
                 ["Bosses"] = "Боссы",
                 ["Rolled stat bands and extra adjustments for regular Nevrons."] =
@@ -1677,8 +1737,8 @@ internal static class AppLocalization
                 ["vanilla 0.22"] = "обычное 0,22",
                 ["Packed {0} ({1} edits) into {2}"] = "Пакет {0} создан ({1} изменений) в {2}",
                 ["Packed {0} ({1} edits); library {2}; installed in {3}"] = "Пакет {0} создан ({1} изменений); библиотека {2}; установлен в {3}",
-                ["Max AP 21 · 3 consecutive turns · max Foretell 30 · max shields 5 · burn 0.0975 / 0.01 / 3 turns · crit addend 1.5 with crit-rate scaling. Use the full editor for experimental changes."] =
-                    "Макс. AP 21 · 3 хода подряд · макс. Предвидение 30 · макс. щиты 5 · горение 0,0975 / 0,01 / 3 хода · бонус крита 1,5 с масштабированием от шанса крита. Для экспериментов используйте полный редактор.",
+                ["Max AP 21 · 3 consecutive turns · max Foretell 30 · max shields 5 · burn 0.0975 / 0.01 / 3 turns · crit base ×1.25 with +0.005× per crit rate above 100%. Use the full editor for experimental changes."] =
+                    "Макс. AP 21 · 3 хода подряд · макс. Предвидение 30 · макс. щиты 5 · горение 0,0975 / 0,01 / 3 хода · база крита ×1,25 с +0,005× за процент шанса крита выше 100%. Для экспериментов используйте полный редактор.",
             },
             ["es"] = new(StringComparer.Ordinal)
             {
@@ -1809,8 +1869,8 @@ internal static class AppLocalization
                 ["Elite Nevron picto chance"] = "Probabilidad de picto de Nevrón élite",
                 ["Elite enemy pictos chance"] = "Probabilidad de picto de enemigo élite",
                 ["Elites are stronger regular Nevrons."] = "Los Nevrones de élite son versiones más fuertes de los normales.",
-                ["Enemy HP bonus is doubled and speed/attack bonuses are 50% stronger than the Expedition Infinity preset; half Lumina."] = "La bonificación de PV de los enemigos se duplica y las bonificaciones de velocidad y ataque son un 50 % más fuertes que en el preajuste Expedition Infinity; la mitad de lumina.",
-                ["Enemy HP is doubled and speed/attack are 50% higher than the Expedition Infinity preset; half lumina."] = "Los PV de los enemigos se duplican y la velocidad y el ataque son un 50 % más altos que en el preajuste Expedition Infinity; la mitad de lumina.",
+                ["Enemy HP bonus is doubled and attack bonuses are 50% stronger than the Expedition Infinity preset; half Lumina."] = "La bonificación de PV de los enemigos se duplica y la bonificación de ataque es un 50 % más fuerte que en el preajuste Expedition Infinity; la mitad de lumina.",
+                ["Enemy HP is doubled and attack is 50% higher than the Expedition Infinity preset; half lumina."] = "Los PV de los enemigos se duplican y el ataque es un 50 % más alto que en el preajuste Expedition Infinity; la mitad de lumina.",
                 ["Enemy and lumina balance"] = "Equilibrio de enemigos y lumina",
                 ["Enemy drops"] = "Botín de enemigos",
                 ["Enemy stat bands"] = "Rangos de estadísticas de los enemigos",
@@ -1897,9 +1957,21 @@ internal static class AppLocalization
                 ["Lumina gained per level."] = "Lumina obtenida por nivel.",
                 ["Lumina multiplier"] = "Multiplicador de lumina",
                 ["Lumina points per level"] = "Puntos de lumina por nivel",
+                ["Limit equipped Lumina by level"] = "Limitar Lumina equipada por nivel",
+                ["Max equipped Luminas per level"] = "Máx. Lumina equipada por nivel",
+                ["Caps manually equipped Lumina passives per character. Off is vanilla."] =
+                    "Limita las Lumina equipadas manualmente por personaje. Desactivado = vanilla.",
+                ["Per-character cap on manually equipped Lumina passives: level × this value. Worn Picto passives are not counted."] =
+                    "Límite por personaje de Lumina equipadas manualmente: nivel × este valor. Los pasivos de los Pictos equipados no cuentan.",
+                ["Equipped Lumina cap count"] = "Cantidad de Lumina por paso",
+                ["Equipped Lumina cap level step"] = "Niveles por paso del límite",
+                ["Number of manually equipped Lumina passives allowed per cap step. Default 1."] =
+                    "Cantidad de Lumina equipadas manualmente permitidas por paso. Por defecto 1.",
+                ["Character levels per cap step: 1 = per level (default), 3 = one Lumina per 3 levels (Hard)."] =
+                    "Niveles de personaje por paso: 1 = por nivel (defecto), 3 = una Lumina cada 3 niveles (Difícil).",
                 ["Mask Keeper keeps the full moveset"] = "El Guardián de las Máscaras conserva todos sus movimientos",
-                ["Max AP 21 · 3 consecutive turns · max Foretell 30 · max shields 5 · burn 0.0975 / 0.01 / 3 turns · crit addend 1.5 with crit-rate scaling. These values are fixed in the generator."] = "PA máx. 21 · 3 turnos consecutivos · Augurio máx. 30 · escudos máx. 5 · quemadura 0.0975 / 0.01 / 3 turnos · bonus de crítico 1.5 con escalado de la tasa de crítico. Estos valores son fijos en el generador.",
-                ["Max AP 21 · 3 consecutive turns · max Foretell 30 · max shields 5 · burn 0.0975 / 0.01 / 3 turns · crit addend 1.5 with crit-rate scaling. Use the full editor for experimental changes."] = "PA máx. 21 · 3 turnos consecutivos · Augurio máx. 30 · escudos máx. 5 · quemadura 0.0975 / 0.01 / 3 turnos · bonus de crítico 1.5 con escalado de la tasa de crítico. Usa el editor completo para los cambios experimentales.",
+                ["Max AP 21 · 3 consecutive turns · max Foretell 30 · max shields 5 · burn 0.0975 / 0.01 / 3 turns · crit base ×1.25 with +0.005× per crit rate above 100%. These values are fixed in the generator."] = "PA máx. 21 · 3 turnos consecutivos · Augurio máx. 30 · escudos máx. 5 · quemadura 0.0975 / 0.01 / 3 turnos · base crítica ×1.25 con +0.005× por punto de tasa crítica por encima de 100%. Estos valores son fijos en el generador.",
+                ["Max AP 21 · 3 consecutive turns · max Foretell 30 · max shields 5 · burn 0.0975 / 0.01 / 3 turns · crit base ×1.25 with +0.005× per crit rate above 100%. Use the full editor for experimental changes."] = "PA máx. 21 · 3 turnos consecutivos · Augurio máx. 30 · escudos máx. 5 · quemadura 0.0975 / 0.01 / 3 turnos · base crítica ×1.25 con +0.005× por punto de tasa crítica por encima de 100%. Usa el editor completo para los cambios experimentales.",
                 ["Max HP ×"] = "PV máx. ×",
                 ["Max battle proc cards"] = "Máx. de cartas de efecto en combate",
                 ["Max enemies per battle"] = "Máx. enemigos por combate",
@@ -1978,6 +2050,14 @@ internal static class AppLocalization
                 ["Randomizer"] = "Aleatorizador",
                 ["Rare endgame catalyst. 3.125% is about 1 in 32. Set 0 to disable."] = "Catalizador raro del final del juego. 3.125 % es aproximadamente 1 de cada 32. Pon 0 para desactivarlo.",
                 ["Re-roll encounters"] = "Regenerar encuentros",
+                ["Encounters"] =
+                    "Encuentros",
+                ["Random Nevron encounters are included in every 1.5.0 seed. Eligible fights re-roll from 16 possible tier-capped rosters on each battle start; bosses, alphas and scripted fights stay vanilla."] =
+                    "Los encuentros aleatorios con Nevrones se incluyen en cada semilla 1.5.0. Los combates elegibles vuelven a sortear una de 16 composiciones posibles limitadas por tramo al inicio de cada combate; los jefes, alfas y combates guionizados permanecen iguales.",
+                ["Random encounters"] =
+                    "Encuentros aleatorios",
+                ["Re-rolls eligible Nevron encounters on every battle start. Turn off only in a custom profile."] =
+                    "Vuelve a sortear los encuentros elegibles con Nevrones al inicio de cada combate. Desactívalo solo en un perfil personalizado.",
                 ["Ready."] = "Listo.",
                 ["Recent builds, newest first."] = "Creaciones recientes, primero las más nuevas.",
                 ["Reduce regular lumina drops"] = "Reducir la caída de lumina normal",
@@ -2244,8 +2324,8 @@ internal static class AppLocalization
                 ["Elite Nevron picto chance"] = "精英经怪符纹概率",
                 ["Elite enemy pictos chance"] = "精英敌人符纹概率",
                 ["Elites are stronger regular Nevrons."] = "精英是更强的普通经怪。",
-                ["Enemy HP bonus is doubled and speed/attack bonuses are 50% stronger than the Expedition Infinity preset; half Lumina."] = "敌人生力加成翻倍，速度和攻击加成比 Expedition Infinity 预设高 50%；灵光减半。",
-                ["Enemy HP is doubled and speed/attack are 50% higher than the Expedition Infinity preset; half lumina."] = "敌人生力翻倍，速度和攻击比 Expedition Infinity 预设高 50%；灵光减半。",
+                ["Enemy HP bonus is doubled and attack bonuses are 50% stronger than the Expedition Infinity preset; half Lumina."] = "敌人生力加成翻倍，攻击加成比 Expedition Infinity 预设高 50%；灵光减半。",
+                ["Enemy HP is doubled and attack is 50% higher than the Expedition Infinity preset; half lumina."] = "敌人生力翻倍，攻击比 Expedition Infinity 预设高 50%；灵光减半。",
                 ["Enemy and lumina balance"] = "敌人与灵光平衡",
                 ["Enemy drops"] = "敌人掉落",
                 ["Enemy stat bands"] = "敌人属性区间",
@@ -2332,9 +2412,21 @@ internal static class AppLocalization
                 ["Lumina gained per level."] = "每级获得的灵光。",
                 ["Lumina multiplier"] = "灵光倍率",
                 ["Lumina points per level"] = "每级灵光点",
+                ["Limit equipped Lumina by level"] = "按等级限制已装备灵光",
+                ["Max equipped Luminas per level"] = "每级最大已装备灵光数",
+                ["Caps manually equipped Lumina passives per character. Off is vanilla."] =
+                    "限制每名角色手动装备的灵光被动。关闭即原版。",
+                ["Per-character cap on manually equipped Lumina passives: level × this value. Worn Picto passives are not counted."] =
+                    "每名角色手动装备灵光被动的上限：等级 × 此数值。已装备灵像提供的被动不计入。",
+                ["Equipped Lumina cap count"] = "每档已装备灵光上限数",
+                ["Equipped Lumina cap level step"] = "灵光上限等级步长",
+                ["Number of manually equipped Lumina passives allowed per cap step. Default 1."] =
+                    "每档允许手动装备的灵光被动数量。默认 1。",
+                ["Character levels per cap step: 1 = per level (default), 3 = one Lumina per 3 levels (Hard)."] =
+                    "每档所需的角色等级数：1 = 每级（默认），3 = 每 3 级一个灵光（困难）。",
                 ["Mask Keeper keeps the full moveset"] = "守面保留完整招式",
-                ["Max AP 21 · 3 consecutive turns · max Foretell 30 · max shields 5 · burn 0.0975 / 0.01 / 3 turns · crit addend 1.5 with crit-rate scaling. These values are fixed in the generator."] = "最大行动点 21 · 连续 3 回合 · 最大先见 30 · 最大护盾 5 · 着火 0.0975 / 0.01 / 3 回合 · 暴击加成 1.5，随暴击率提升。这些数值在生成器中固定。",
-                ["Max AP 21 · 3 consecutive turns · max Foretell 30 · max shields 5 · burn 0.0975 / 0.01 / 3 turns · crit addend 1.5 with crit-rate scaling. Use the full editor for experimental changes."] = "最大行动点 21 · 连续 3 回合 · 最大先见 30 · 最大护盾 5 · 着火 0.0975 / 0.01 / 3 回合 · 暴击加成 1.5，随暴击率提升。如需试验性改动，请使用完整编辑器。",
+                ["Max AP 21 · 3 consecutive turns · max Foretell 30 · max shields 5 · burn 0.0975 / 0.01 / 3 turns · crit base ×1.25 with +0.005× per crit rate above 100%. These values are fixed in the generator."] = "最大行动点 21 · 连续 3 回合 · 最大先见 30 · 最大护盾 5 · 着火 0.0975 / 0.01 / 3 回合 · 基础暴击 ×1.25，暴击率超过 100% 后每点 +0.005×。这些数值在生成器中固定。",
+                ["Max AP 21 · 3 consecutive turns · max Foretell 30 · max shields 5 · burn 0.0975 / 0.01 / 3 turns · crit base ×1.25 with +0.005× per crit rate above 100%. Use the full editor for experimental changes."] = "最大行动点 21 · 连续 3 回合 · 最大先见 30 · 最大护盾 5 · 着火 0.0975 / 0.01 / 3 回合 · 基础暴击 ×1.25，暴击率超过 100% 后每点 +0.005×。如需试验性改动，请使用完整编辑器。",
                 ["Max HP ×"] = "最大生力 ×",
                 ["Max battle proc cards"] = "战斗触发卡牌上限",
                 ["Max enemies per battle"] = "每场战斗最大敌人数",
@@ -2413,6 +2505,14 @@ internal static class AppLocalization
                 ["Randomizer"] = "随机化",
                 ["Rare endgame catalyst. 3.125% is about 1 in 32. Set 0 to disable."] = "稀有的终局触媒。3.125% 约为 1/32。设为 0 可禁用。",
                 ["Re-roll encounters"] = "重新随机遭遇",
+                ["Encounters"] =
+                    "遭遇",
+                ["Random Nevron encounters are included in every 1.5.0 seed. Eligible fights re-roll from 16 possible tier-capped rosters on each battle start; bosses, alphas and scripted fights stay vanilla."] =
+                    "每个 1.5.0 种子都包含随机经怪遭遇。符合条件的战斗每次开战时都会从 16 种受层级上限限制的阵容中重新抽取；首领、精英和剧情战斗保持原样。",
+                ["Random encounters"] =
+                    "随机遭遇",
+                ["Re-rolls eligible Nevron encounters on every battle start. Turn off only in a custom profile."] =
+                    "每次战斗开始时重新随机符合条件的经怪遭遇。仅在自定义配置中关闭。",
                 ["Ready."] = "就绪。",
                 ["Recent builds, newest first."] = "最近的构建，最新的在前。",
                 ["Reduce regular lumina drops"] = "减少普通来源的灵光掉落",

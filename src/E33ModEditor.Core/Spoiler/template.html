@@ -250,6 +250,9 @@ h1,h2,h3,h4{font-family:"Cinzel",Georgia,serif;font-weight:500;letter-spacing:.0
 .badge.super{color:#f0a9a0;border-color:rgba(194,90,77,.55);background:rgba(139,30,30,.26)}
 .badge.cut{color:#b6a99b;border-style:dashed;border-color:rgba(182,169,155,.28)}
 .badge.mod{color:var(--cyan);border-color:rgba(143,195,199,.3);background:rgba(40,80,84,.15)}
+.badge.starter{color:var(--good);border-color:rgba(143,199,166,.32);background:rgba(40,80,60,.16)}
+.badge.dialogue{color:var(--violet);border-color:rgba(199,168,232,.32);background:rgba(93,60,120,.16)}
+.badge.quest{color:var(--cyan);border-color:rgba(143,195,199,.3);background:rgba(40,80,84,.15)}
 .badge.tier{color:var(--gold);border-color:rgba(201,168,106,.28)}
 .badge.boss.alpha{color:var(--violet)}
 .badge-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
@@ -287,6 +290,8 @@ table.table td{padding:9px 12px;border-bottom:1px solid var(--line-soft);vertica
 table.table tbody tr{cursor:pointer}
 table.table tbody tr:hover{background:rgba(201,168,106,.055)}
 table.table tbody tr:last-child td{border-bottom:0}
+table.table tbody tr.total-row{cursor:default}
+table.table tbody tr.total-row td{border-top:1px solid var(--line);background:rgba(201,168,106,.045)}
 .table .name{font-weight:600;color:var(--bone)}
 .table .sub{color:var(--stone);font-size:11.5px;letter-spacing:.03em}
 .table .num-cell{font-family:"Bebas Neue",sans-serif;font-size:17px;letter-spacing:.04em;color:var(--bone);white-space:nowrap}
@@ -385,7 +390,7 @@ table.table tbody tr:last-child td{border-bottom:0}
   <div class="gate-card">
     <div class="kicker">Expedition 33 · Companion Codex</div>
     <h1><span>Spoiler</span>Codex</h1>
-    <div class="lede">Every Nevron, every stat multiplier, every drop, every chest, and the full pictos, weapon, chroma, key item and tint catalogues — in one searchable off-line reference.</div>
+    <div class="lede">Every Nevron, every stat multiplier, every drop, every chest, every shop, and the full pictos, weapon, chroma, key item and tint catalogues — in one searchable off-line reference.</div>
     <div class="warning"><b>Full spoilers.</b> This tool reveals enemy rosters, boss stats, locations, loot tables and story-area names. Open it only if you want the numbers.</div>
     <div class="gate-actions">
       <button class="btn" id="enter">Open the Codex</button>
@@ -401,7 +406,7 @@ table.table tbody tr:last-child td{border-bottom:0}
     <div class="brand">
       <div class="mark">E33 · EXPEDITION INFINITY</div>
       <h1>Spoiler Codex</h1>
-      <p>Stats · Drops · Chests</p>
+      <p>Stats · Drops · Chests · Shops</p>
     </div>
     <nav class="nav" id="nav" aria-label="Sections"></nav>
     <div class="side-foot">
@@ -431,7 +436,7 @@ table.table tbody tr:last-child td{border-bottom:0}
     <section id="content"></section>
     <footer class="footer">
       <div><b>Effective stats</b> are <span class="mono">archetype[level] × EnemyScaling</span>, matching <span class="mono">FL_EnemyScalingHelpers.ComputeCharacterStats</span>. Raw <span class="mono">EnemyStats</span> are shown beside them for reference.</div>
-      <div><b>Drop percentages</b> are cooked <span class="mono">LootPercentageChance</span> values. The Expedition Infinity randomizer can reroll chest and enemy loot per seed.</div>
+      <div><b>Drop percentages</b> are cooked <span class="mono">LootPercentageChance</span> values. The Expedition Infinity randomizer can reroll chest, shop and enemy loot per seed.</div>
       <div class="rule"><i></i><i></i><i></i><i></i></div>
     </footer>
   </main>
@@ -480,11 +485,13 @@ table.table tbody tr:last-child td{border-bottom:0}
   const TABS = [
     { id:'nevrons', label:'Nevrons', glyph:'◆' },
     { id:'chests', label:'Chests', glyph:'▣' },
+    { id:'shops', label:'Shops', glyph:'⚜' },
     { id:'pictos', label:'Pictos', glyph:'◈' },
     { id:'chroma', label:'Chroma', glyph:'✦' },
     { id:'key', label:'Key Items', glyph:'⚿' },
     { id:'tints', label:'Tints', glyph:'✚' },
     { id:'weapons', label:'Weapons', glyph:'⚔' },
+    { id:'coverage', label:'Coverage', glyph:'▤' },
     { id:'items', label:'All Items', glyph:'▦' },
   ];
   const ITEM_CATEGORY_ORDER = [
@@ -543,22 +550,38 @@ table.table tbody tr:last-child td{border-bottom:0}
     for (const s of visibleSources(sources)) c[s.kind] = (c[s.kind] || 0) + 1;
     return c;
   }
+  function sourceBadgeClass(kind){
+    if (kind === 'Chest') return 'gold';
+    if (kind === 'Merchant') return 'mod';
+    if (kind === 'Starter') return 'starter';
+    if (kind === 'Dialogue') return 'dialogue';
+    if (kind === 'Quest') return 'quest';
+    return 'boss';
+  }
   function sourceSummary(sources){
     const c = sourceCounts(sources);
     const parts = [];
-    if (c.Chest) parts.push(c.Chest + ' chest' + (c.Chest === 1 ? '' : 's'));
-    if (c.Enemy) parts.push(c.Enemy + ' Nevron' + (c.Enemy === 1 ? '' : 's'));
+    const kinds = [
+      ['Starter','starter','starters'],
+      ['Dialogue','dialogue','dialogues'],
+      ['Quest','quest','quests'],
+      ['Merchant','shop','shops'],
+      ['Chest','chest','chests'],
+      ['Enemy','Nevron','Nevrons'],
+    ];
+    for (const [key, one, many] of kinds)
+      if (c[key]) parts.push(c[key] + ' ' + (c[key] === 1 ? one : many));
     return parts.length ? parts.join(' · ') : 'No fixed source';
   }
   function sourceTable(sources){
     const visible = visibleSources(sources);
     if (!visible.length)
-      return '<p class="muted">No fixed chest or Nevron source in the cooked tables. It may come from a quest, dialogue, shop, DLC or the randomizer.</p>';
+      return '<p class="muted">No fixed shop, chest, Nevron, starter, quest or dialogue source recorded for this seed.</p>';
     const rows = visible.slice().sort((a,b) => (a.kind+b.area+a.name).localeCompare(b.kind+b.area+b.name, undefined, {numeric:true}));
     return `<div class="table-wrap"><table class="table compact">
       <thead><tr><th>Source</th><th>Where</th><th>Chance</th><th>Qty</th></tr></thead>
       <tbody>${rows.map(s => `<tr>
-        <td><span class="badge ${s.kind === 'Chest' ? 'gold' : 'boss'}">${esc(s.kind)}</span> <span class="name">${esc(s.name)}</span></td>
+        <td><span class="badge ${sourceBadgeClass(s.kind)}">${esc(s.kind)}</span> <span class="name">${esc(s.name)}</span></td>
         <td class="sub">${esc(s.area)}${s.level ? ' · Lv ' + esc(s.level) : ''}</td>
         <td class="num-cell">${pct(s.chance)}</td>
         <td class="num-cell">${esc(s.qty ?? 1)}</td>
@@ -594,11 +617,13 @@ table.table tbody tr:last-child td{border-bottom:0}
     switch (id) {
       case 'nevrons': return enemyList().filter(e => state.cut || !e.cut).length;
       case 'chests': return D.chests.filter(c => state.cut || !c.cut).length;
+      case 'shops': return (D.shops || []).length;
       case 'pictos': return D.pictos.filter(p => state.cut || !p.cut).length;
       case 'chroma': return D.chromaPacks.length;
       case 'key': return D.keyItems.filter(i => state.cut || !i.cut).length;
       case 'tints': return D.tints.filter(i => state.cut || !i.cut).length;
       case 'weapons': return D.weapons.filter(w => state.cut || !w.cut).length;
+      case 'coverage': return D.pictos.filter(p => state.cut || !p.cut).length + D.weapons.filter(w => state.cut || !w.cut).length;
       case 'items': return Object.values(D.items).filter(i => state.cut || !i.cut).length;
       default: return 0;
     }
@@ -617,6 +642,7 @@ table.table tbody tr:last-child td{border-bottom:0}
     document.getElementById('gateCounts').innerHTML = [
       ['Nevrons', c.enemiesMod],
       ['Chests', c.chests],
+      ['Shops', c.shops],
       ['Pictos', c.pictos],
       ['Weapons', c.weapons],
       ['Items', c.items],
@@ -736,11 +762,13 @@ table.table tbody tr:last-child td{border-bottom:0}
     const placeholders = {
       nevrons:'Search Nevrons, areas, drops…',
       chests:'Search chests, areas, items…',
+      shops:'Search shops, areas, stock…',
       pictos:'Search pictos, effects, descriptions…',
       chroma:'Search Chroma packs, areas, Nevrons…',
       key:'Search key items, quests, sources…',
       tints:'Search tints, shards, consumables…',
       weapons:'Search weapons, owners, passives…',
+      coverage:'Coverage is computed across all tiered weapons and pictos…',
       items:'Search every item, category, source…',
     };
     search.placeholder = placeholders[state.tab] || 'Search the codex…';
@@ -749,11 +777,13 @@ table.table tbody tr:last-child td{border-bottom:0}
     switch (state.tab) {
       case 'nevrons': renderNevrons(); break;
       case 'chests': renderChests(); break;
+      case 'shops': renderShops(); break;
       case 'pictos': renderPictos(); break;
       case 'chroma': renderChroma(); break;
       case 'key': renderKeyItems(); break;
       case 'tints': renderTints(); break;
       case 'weapons': renderWeapons(); break;
+      case 'coverage': renderCoverage(); break;
       case 'items': renderItems(); break;
     }
   }
@@ -920,6 +950,73 @@ table.table tbody tr:last-child td{border-bottom:0}
     </div>`;
   }
 
+  // ── Shops ──────────────────────────────────────────────────────────────
+  function renderShops(){
+    const all = D.shops || [];
+    const areas = [...new Set(all.map(s => s.area))];
+    if (state.area !== 'All' && !areas.includes(state.area)) state.area = 'All';
+    const needle = q();
+    const filtered = all.filter(s => {
+      if (state.area !== 'All' && s.area !== state.area) return false;
+      if (!needle) return true;
+      return matches(s.name, needle) || matches(s.id, needle) || matches(s.area, needle)
+        || s.stock.some(x => matches(x.name, needle) || matches(x.id, needle));
+    });
+    const stockRows = filtered.reduce((n,s) => n + s.stock.length, 0);
+    const groups = {};
+    for (const s of filtered) (groups[s.area] ||= []).push(s);
+    const orderedAreas = [...D.areaOrder.filter(a => groups[a]), ...Object.keys(groups).filter(a => !D.areaOrder.includes(a))];
+    const areaOptions = ['All', ...D.areaOrder.filter(a => areas.includes(a)), ...areas.filter(a => !D.areaOrder.includes(a))];
+    const openWhenFiltered = state.area !== 'All' || needle.length > 0;
+
+    hero.innerHTML = heroBlock({
+      kicker: 'Merchants · DT_Merchant_*',
+      title: 'Shops by area',
+      lede: 'Every staged merchant table and its stock for this seed. Shop purchases are also listed in each item\'s Sources table.',
+      stats: [
+        {label:'Shops', value: fmt(filtered.length), accent:true},
+        {label:'Areas', value: fmt(orderedAreas.length)},
+        {label:'Stock slots', value: fmt(stockRows)},
+        {label:'T5 shops', value: fmt(filtered.filter(s => s.tier === 5).length)},
+      ],
+      meta: 'Shop inventories are read from the staged DT_Merchant_* tables for this seed. Search matches shop names, ids, areas and stock items.'
+    });
+
+    const blocks = orderedAreas.map(area => {
+      const list = groups[area].slice().sort((a,b) => a.level - b.level || a.name.localeCompare(b.name));
+      return `<details class="area-block" ${openWhenFiltered ? 'open' : ''}>
+        <summary><span class="chev">▶</span><span class="sum-title">${esc(area)}</span><span class="sum-meta">${list.length} shop${list.length === 1 ? '' : 's'}</span></summary>
+        <div class="area-body">${list.map(shopRow).join('')}</div>
+      </details>`;
+    }).join('');
+
+    content.innerHTML = `
+      <div class="filter-row">
+        <label class="filter-label">Area
+          <select id="areaFilter">${areaOptions.map(a => `<option value="${escAttr(a)}">${esc(a)}</option>`).join('')}</select>
+        </label>
+        <div class="spacer"></div>
+        <button class="btn ghost tiny" id="expandChests">Expand all</button>
+        <button class="btn ghost tiny" id="collapseChests">Collapse all</button>
+      </div>
+      <div class="section-note">Click an area to open it. Quantities are staged stock counts; click an item chip to open its item sheet.</div>
+      ${filtered.length ? blocks : `<div class="empty"><strong>No shops match.</strong>Clear the search or area filter.</div>`}
+    `;
+    const sel = document.getElementById('areaFilter');
+    if (sel) sel.value = state.area;
+  }
+
+  function shopRow(s){
+    const badges = [`<span class="badge tier">T${esc(s.tier)}</span>`, `<span class="badge">Lv ${esc(s.level)}</span>`];
+    return `<div class="chest-row">
+      <div>
+        <div class="chest-head"><span class="chest-name">${esc(s.name)}</span>${badges.join('')}</div>
+        <div class="sub muted" style="margin-top:4px">${esc(s.id)}</div>
+      </div>
+      <div class="chest-drops">${s.stock.length ? `<div class="drop-chips">${s.stock.map(x => `<span class="chip item-chip" data-item="${escAttr(x.id)}" title="Open item">${esc(x.name)}${Number(x.qty) > 1 ? ` <b class="qty">×${esc(x.qty)}</b>` : ''}</span>`).join('')}</div>` : '<span class="muted">No stock rows in the staged table.</span>'}</div>
+    </div>`;
+  }
+
   // ── Pictos ─────────────────────────────────────────────────────────────
   function renderPictos(){
     const all = D.pictos.filter(p => state.cut || !p.cut);
@@ -939,7 +1036,7 @@ table.table tbody tr:last-child td{border-bottom:0}
     hero.innerHTML = heroBlock({
       kicker: 'Pictos · passives & stat rolls',
       title: 'Pictos',
-      lede: 'Every pictos row with its stat multipliers, Chroma multiplier, Lumina cost, description and known chest / Nevron sources. Tier bands are the Expedition Infinity T1–T5 pictos bands where available.',
+      lede: 'Every pictos row with its stat multipliers, Chroma multiplier, Lumina cost, description and known shop / chest / Nevron / story sources. Tier bands are the Expedition Infinity T1–T5 pictos bands where available.',
       stats: [
         {label:'Pictos', value: fmt(filtered.length), accent:true},
         {label:'With source', value: fmt(withSources)},
@@ -1000,21 +1097,21 @@ table.table tbody tr:last-child td{border-bottom:0}
     hero.innerHTML = heroBlock({
       kicker: 'Chroma · currency & packs',
       title: 'Chroma',
-      lede: 'Two ways to read Chroma: the effective Chroma a Nevron pays out on death (archetype Chroma × scaling), and the Chroma Pack pickups that sit in chests or drop from enemies.',
+      lede: 'Two ways to read Chroma: the effective Chroma a Nevron pays out on death (archetype Chroma × scaling), and the Chroma Pack pickups that sit in chests, shops or drop from enemies.',
       stats: [
         {label:'Pack items', value: fmt(packs.length), accent:true},
         {label:'Top per kill', value: topOne ? fmt(topOne.stats.chroma) : '—'},
         {label:'Top source', value: topOne ? topOne.name : '—'},
         {label:'Nevrons', value: fmt(all.length)},
       ],
-      meta: 'Chroma per kill uses the currently selected Nevron dataset. Packs are fixed item rows; the randomizer can reroll their chest sources per seed.'
+      meta: 'Chroma per kill uses the currently selected Nevron dataset. Packs are fixed item rows; the randomizer can reroll their chest and shop sources per seed.'
     });
 
     const packTable = `<div class="table-wrap"><table class="table">
       <thead><tr><th>Chroma pack</th><th>Source</th><th>Where</th><th>Chance</th><th>Qty</th></tr></thead>
       <tbody>${packRows.length ? packRows.map(({pack,src}) => `<tr ${src ? '' : 'style="cursor:default"'}>
         <td><span class="name">${esc(pack.name)}</span> <span class="sub">${esc(pack.id)}</span></td>
-        <td>${src ? `<span class="badge ${src.kind === 'Chest' ? 'gold' : 'boss'}">${esc(src.kind)}</span> ${esc(src.name)}` : '<span class="muted">No fixed source</span>'}</td>
+        <td>${src ? `<span class="badge ${sourceBadgeClass(src.kind)}">${esc(src.kind)}</span> ${esc(src.name)}` : '<span class="muted">No fixed source</span>'}</td>
         <td class="sub">${src ? esc(src.area) + (src.level ? ' · Lv ' + esc(src.level) : '') : '—'}</td>
         <td class="num-cell">${src ? pct(src.chance) : '—'}</td>
         <td class="num-cell">${src ? esc(src.qty ?? 1) : '—'}</td>
@@ -1061,13 +1158,13 @@ table.table tbody tr:last-child td{border-bottom:0}
     hero.innerHTML = heroBlock({
       kicker: 'Key items · quests & keys',
       title: 'Key Items',
-      lede: 'Quest keys, cake pieces, inks, unlocks and story objects. Most never appear in a chest or enemy row — they come from dialogue, quest beats or scripted rewards.',
+      lede: 'Quest keys, cake pieces, inks, unlocks and story objects. Most never appear in a shop, chest or enemy row — they come from dialogue, quest beats or scripted story grants.',
       stats: [
         {label:'Key items', value: fmt(filtered.length), accent:true},
         {label:'With fixed source', value: fmt(sourced)},
         {label:'Cut content', value: fmt(filtered.filter(i=>i.cut).length)},
       ],
-      meta: 'Click a row for the full description and every known chest / Nevron source.'
+      meta: 'Click a row for the full description and every known shop / chest / Nevron / story source.'
     });
     const rows = filtered.map(i => `<tr data-open="item" data-id="${escAttr(i.id)}">
       <td><span class="name">${esc(i.name)}</span><div class="sub">${esc(i.id)}</div>${i.cut ? '<span class="badge cut">Cut</span>' : ''}${i.dlc ? '<span class="badge mod">DLC</span>' : ''}</td>
@@ -1089,7 +1186,7 @@ table.table tbody tr:last-child td{border-bottom:0}
     hero.innerHTML = heroBlock({
       kicker: 'Consumables · tint shards',
       title: 'Tints & Consumables',
-      lede: 'Healing, energy, revive and party tints, plus the tint shards used to craft them. Sources list every chest or Nevron drop in the cooked tables.',
+      lede: 'Healing, energy, revive and party tints, plus the tint shards used to craft them. Sources list every shop, chest, Nevron and story grant for the staged seed.',
       stats: [
         {label:'Entries', value: fmt(filtered.length), accent:true},
         {label:'Healing', value: fmt(filtered.filter(i=>i.kind==='Healing').length)},
@@ -1171,6 +1268,96 @@ table.table tbody tr:last-child td{border-bottom:0}
     if (sel) sel.value = state.tier;
   }
 
+  // ── Coverage ───────────────────────────────────────────────────────────
+  function coverageRows(list){
+    const rows = {};
+    let untiered = 0;
+    for (let t = 1; t <= 5; t++)
+      rows[t] = {tier:t, total:0, covered:0, missing:[], kinds:{Chest:new Set(), Merchant:new Set(), Enemy:new Set(), Story:new Set()}};
+    for (const item of list) {
+      const tier = Number(item.tier);
+      if (!tier || tier < 1 || tier > 5) { untiered++; continue; }
+      const row = rows[tier];
+      row.total++;
+      const sources = visibleSources(item.sources);
+      if (!sources.length) { row.missing.push(item); continue; }
+      row.covered++;
+      for (const kind of ['Chest','Merchant','Enemy'])
+        if (sources.some(s => s.kind === kind)) row.kinds[kind].add(item.id);
+      if (sources.some(s => s.kind === 'Starter' || s.kind === 'Dialogue' || s.kind === 'Quest'))
+        row.kinds.Story.add(item.id);
+    }
+    const totals = {tier:'Total', total:0, covered:0, missingCount:0, kinds:{Chest:0, Merchant:0, Enemy:0, Story:0}};
+    const listRows = [];
+    for (let t = 1; t <= 5; t++) {
+      const r = rows[t];
+      totals.total += r.total;
+      totals.covered += r.covered;
+      totals.missingCount += r.missing.length;
+      for (const kind of ['Chest','Merchant','Enemy','Story']) totals.kinds[kind] += r.kinds[kind].size;
+      listRows.push(r);
+    }
+    return {rows:listRows, totals, untiered};
+  }
+
+  function coverageTable(title, subtitle, list, noun){
+    const cov = coverageRows(list);
+    const coveragePct = (a,b) => b ? (a / b * 100) : 0;
+    const rowHtml = (r, isTotal) => {
+      const missing = isTotal ? r.missingCount : r.missing.length;
+      const covPct = coveragePct(r.covered, r.total);
+      const uncovered = isTotal
+        ? `<span class="muted">${missing ? missing + ' item' + (missing === 1 ? '' : 's') + ' across all tiers' : 'All covered'}</span>`
+        : (r.missing.length
+          ? `<div class="drop-chips">${r.missing.map(x => `<span class="chip item-chip" data-item="${escAttr(x.id)}" title="Open item">${esc(x.name)}</span>`).join('')}</div>`
+          : '<span class="muted">All covered</span>');
+      return `<tr class="${isTotal ? 'total-row' : ''}">
+        <td>${isTotal ? '<span class="name">Total</span>' : `<span class="badge tier">T${esc(r.tier)}</span>`}</td>
+        <td class="num-cell">${fmt(r.total)}</td>
+        <td class="num-cell" style="color:var(--good)">${fmt(r.covered)}</td>
+        <td class="num-cell" style="color:${missing ? 'var(--blood-soft)' : 'var(--stone)'}">${fmt(missing)}</td>
+        <td><div style="min-width:120px"><div class="chroma-bar"><i style="width:${Math.max(0, Math.min(100, covPct)).toFixed(1)}%"></i></div><span class="sub">${covPct.toFixed(1)}%</span></div></td>
+        <td class="num-cell">${fmt(isTotal ? r.kinds.Merchant : r.kinds.Merchant.size)}</td>
+        <td class="num-cell">${fmt(isTotal ? r.kinds.Chest : r.kinds.Chest.size)}</td>
+        <td class="num-cell">${fmt(isTotal ? r.kinds.Enemy : r.kinds.Enemy.size)}</td>
+        <td class="num-cell">${fmt(isTotal ? r.kinds.Story : r.kinds.Story.size)}</td>
+        <td>${uncovered}</td>
+      </tr>`;
+    };
+    return `<div class="area-head"><h2>${esc(title)}</h2><span class="area-sub">${esc(subtitle)}</span><span class="hairline"></span></div>
+      <div class="table-wrap"><table class="table">
+        <thead><tr><th>Tier</th><th>Total</th><th>Covered</th><th>Missing</th><th>Coverage</th><th>Shop</th><th>Chest</th><th>Drop</th><th>Story</th><th>Uncovered items</th></tr></thead>
+        <tbody>${[...cov.rows, cov.totals].map(r => rowHtml(r, r === cov.totals)).join('')}</tbody>
+      </table></div>
+      ${cov.untiered ? `<div class="section-note" style="margin-top:8px">${cov.untiered} untiered ${esc(noun)} row${cov.untiered === 1 ? '' : 's'} excluded from T1–T5 coverage.</div>` : ''}`;
+  }
+
+  function renderCoverage(){
+    const weapons = D.weapons.filter(w => state.cut || !w.cut);
+    const pictos = D.pictos.filter(p => state.cut || !p.cut);
+    const wc = coverageRows(weapons);
+    const pc = coverageRows(pictos);
+    const coveragePct = (a,b) => b ? (a / b * 100) : 0;
+    hero.innerHTML = heroBlock({
+      kicker: 'Loot coverage · T1–T5',
+      title: 'Weapon & Picto Coverage',
+      lede: 'Per-tier coverage of tiered weapons and pictos: how many exist in each tier and how many are obtainable from at least one staged shop, chest, Nevron or fixed story source.',
+      stats: [
+        {label:'Weapon coverage', value: coveragePct(wc.totals.covered, wc.totals.total).toFixed(1) + '%', accent:true},
+        {label:'Weapons covered', value: `${wc.totals.covered}/${wc.totals.total}`},
+        {label:'Picto coverage', value: coveragePct(pc.totals.covered, pc.totals.total).toFixed(1) + '%', accent:true},
+        {label:'Pictos covered', value: `${pc.totals.covered}/${pc.totals.total}`},
+      ],
+      meta: `Sources counted: staged shops, chests, Nevron drops, starter weapons, dialogue grants and fixed quest rewards. ${state.cut ? 'Cut content included.' : 'Cut content hidden.'}`
+    });
+    content.innerHTML = `
+      <div class="section-note">A <b>covered</b> item has at least one staged source row. Source columns count distinct items per tier; <b>Story</b> counts items with a starter, dialogue or quest grant. An item can appear in more than one source. Click an uncovered item to inspect it.</div>
+      ${coverageTable('Weapons', `${wc.totals.total} tiered weapons · ${wc.totals.covered} covered`, weapons, 'weapon')}
+      <div style="height:22px"></div>
+      ${coverageTable('Pictos', `${pc.totals.total} tiered pictos · ${pc.totals.covered} covered`, pictos, 'pictos')}
+    `;
+  }
+
   // ── All items ──────────────────────────────────────────────────────────
   function renderItems(){
     const all = Object.values(D.items).filter(i => state.cut || !i.cut);
@@ -1194,7 +1381,7 @@ table.table tbody tr:last-child td{border-bottom:0}
         {label:'With source', value: fmt(filtered.filter(i => visibleSources(i.sources).length).length)},
         {label:'Cut content', value: fmt(filtered.filter(i=>i.cut).length)},
       ],
-      meta: 'Source counts are fixed chest and Nevron drops. Shops, quests, dialogue and seed-rolled loot are not enumerated here.'
+      meta: 'Source counts include fixed shop, chest, Nevron drop, starter, dialogue and quest grants. Other seed-rolled loot is not enumerated here.'
     });
     const rows = filtered.slice(0, 1600).map(i => `<tr data-open="item" data-id="${escAttr(i.id)}">
       <td><span class="name">${esc(i.name)}</span><div class="sub">${esc(i.id)}</div></td>

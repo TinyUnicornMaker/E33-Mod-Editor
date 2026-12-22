@@ -175,7 +175,7 @@ public static class SaveProgressionKit
         foreach (var path in DialogueAssets(modDir))
         {
             var stem = Path.GetFileNameWithoutExtension(path);
-            foreach (var prop in new[] { "Reward", "RewardOnCompletion", "Rewards" })
+            foreach (var prop in new[] { "Reward", "RewardOnCompletion", "Reward_WeirdPictosConverted", "Rewards" })
                 foreach (var id in DialogueRewardKit.ReadRewardIds(path, prop))
                     if (Classify(catalog, id) is { } item)
                         Add(item with { Source = "WhiteNevron:" + stem });
@@ -296,7 +296,8 @@ public static class SaveProgressionKit
             return starting;
         foreach (var w in plan.Weapons)
         {
-            var owner = DialogueRewardKit.WeaponCharacter(catalog, w.Id);
+            var owner = DialogueRewardKit.WeaponCharacter(catalog,
+                WeaponFamilyIdentityKit.CanonicalId(w.Id));
             if (owner.Equals(charId, StringComparison.OrdinalIgnoreCase)
                 || (charId.Equals("Frey", StringComparison.OrdinalIgnoreCase)
                     && owner.Equals("Gustave", StringComparison.OrdinalIgnoreCase)))
@@ -310,14 +311,18 @@ public static class SaveProgressionKit
     private static PlannedItem? Classify(LootCatalog catalog, string id)
     {
         if (string.IsNullOrEmpty(id)) return null;
+        // Family weapons appear in staged loot as their complete alias row ids
+        // (Reacherim_1_Shop etc); classify by the canonical tier-list id but
+        // keep the actual staged id so save grants use the resolvable row.
+        var canonical = WeaponFamilyIdentityKit.CanonicalId(id);
         // Tier-list membership is the authoritative pool classification (the
         // randomizer only ever places tiered items), and it covers custom
         // pictos that are absent from item_data.json.
         for (var t = 1; t <= 5; t++)
         {
-            if (catalog.Tiers.TryGetValue($"Pictos_Tier{t}", out var p) && p.Contains(id))
+            if (catalog.Tiers.TryGetValue($"Pictos_Tier{t}", out var p) && p.Contains(canonical))
                 return new PlannedItem(id, "Pictos", t, TierTop(t), "", "", 0);
-            if (catalog.Tiers.TryGetValue($"Weapon_Tier{t}", out var w) && w.Contains(id))
+            if (catalog.Tiers.TryGetValue($"Weapon_Tier{t}", out var w) && w.Contains(canonical))
                 return new PlannedItem(id, "Weapon", t, TierTop(t), "", "", 0);
         }
         return null;
@@ -424,7 +429,9 @@ public static class SaveProgressionKit
                 .Concat(PictosCreateKit.HitBurn.Select(p => (p.Id, p.DisplayName)))
                 .Concat(PictosMagnitudeKit.Variants.Select(p => (p.Id, p.DisplayName)))
                 .Concat(BombPictosKit.CreatedPictos)
-                .Concat(ReviveDebuffKit.CreatedPictos));
+                .Concat(ReviveDebuffKit.CreatedPictos)
+                .Concat(UnluckyMarkKit.CreatedPictos)
+                .Concat(Pictos15Registry.CreatedPictos));
         var chestsPath = Path.Combine(repoRoot, "work", "chests.json");
         var enemiesPath = Path.Combine(repoRoot, "work", "enemies.json");
         if (File.Exists(chestsPath) && File.Exists(enemiesPath))

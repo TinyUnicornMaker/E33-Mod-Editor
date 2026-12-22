@@ -24,6 +24,18 @@ public sealed partial class MainWindow
     private Control BuildProgressionCard()
     {
         var b = _profile.Balance;
+        var luminaCapRow = IntRow(T("Equipped Lumina cap count"), b.EquippedLuminasPerLevel,
+            LuminaEquipCapKit.MinPerLevel, LuminaEquipCapKit.MaxPerLevel,
+            v => b.EquippedLuminasPerLevel = v,
+            tooltip: T("Number of manually equipped Lumina passives allowed per cap step. Default 1."));
+        var luminaCapStepRow = IntRow(T("Equipped Lumina cap level step"), b.EquippedLuminasLevelStep,
+            LuminaEquipCapKit.MinLevelStep, LuminaEquipCapKit.MaxLevelStep,
+            v => b.EquippedLuminasLevelStep = v,
+            tooltip: T("Character levels per cap step: 1 = per level (Easy), 2 = Normal default, 3 = Hard."));
+        var luminaCapToggle = Toggle(T("Limit equipped Lumina by level"), b.LimitEquippedLuminas,
+            v => b.LimitEquippedLuminas = v,
+            T("Caps manually equipped Lumina passives per character. Off is vanilla."));
+        EnableWith(luminaCapToggle, luminaCapRow, luminaCapStepRow);
         return Stack(
             Head(T("Progression")),
             Note(T("Level and stat growth.")),
@@ -31,14 +43,15 @@ public sealed partial class MainWindow
                 tooltip: T("Maximum character level.")),
             IntRow(T("Attribute point cap"), b.AttributeCap, 99, GameplayTweaksKit.MaxAttributeCap,
                 v => b.AttributeCap = v, tooltip: T("Maximum points in a single attribute.")),
-            IntRow(T("XP per extra level (100+)"), b.ExtraXpPerLevel, 1, 99_999_999,
-                v => b.ExtraXpPerLevel = v, tooltip: T("XP needed for each level above 99.")),
             IntRow(T("Attribute points per level"), b.AttributePointsPerLevel, 0, 20,
                 v => b.AttributePointsPerLevel = v, tooltip: T("Attribute points gained per level.")),
             IntRow(T("Skill-tree points per level"), b.SkillPointsPerLevel, 1, 10,
                 v => b.SkillPointsPerLevel = v, tooltip: T("Skill points gained per level.")),
             IntRow(T("Lumina points per level"), b.LuminaPerLevel, 1, 10, v => b.LuminaPerLevel = v,
-                tooltip: T("Lumina gained per level.")));
+                tooltip: T("Lumina gained per level.")),
+            luminaCapToggle,
+            luminaCapRow,
+            luminaCapStepRow);
     }
 
     private Control BuildAttributesCard()
@@ -313,7 +326,19 @@ public sealed partial class MainWindow
             lockedTooltip: T("T4–T5 boss HP is controlled by the hidden endgame curve."));
         var bossSpeedRow = DoubleRow(T("Boss speed boost"), (r.BossSpeed - 1) * 100,
             -99, 10000, v => r.BossSpeed = 1 + v / 100, null,
-            T("Percentage boost to boss speed. 0% = vanilla."), percent: true);
+            T("Percentage boost to boss speed for T1–T3. 0% = vanilla; T4–T5 use the speed curve rate below."), percent: true);
+        var attackCurveRow = DoubleRow(T("T4–T5 attack curve rate"), r.BossAttackCurveRate,
+            RandomizerKit.MinBossCurveRate, RandomizerKit.MaxBossCurveRate,
+            v => r.BossAttackCurveRate = v, "×",
+            T("Multiplier on the T4–T5 boss attack curve target. 1.0 = default curve; 0.1–10."));
+        var speedCurveRow = DoubleRow(T("T4–T5 speed curve rate"), r.BossSpeedCurveRate,
+            RandomizerKit.MinBossCurveRate, RandomizerKit.MaxBossCurveRate,
+            v => r.BossSpeedCurveRate = v, "×",
+            T("Multiplier on the T4–T5 boss speed curve target. 1.0 = default curve (~20% above regular Nevrons); 0.1–10."));
+        var defenseCurveRow = DoubleRow(T("T4–T5 defense curve rate"), r.BossDefenseCurveRate,
+            RandomizerKit.MinBossCurveRate, RandomizerKit.MaxBossCurveRate,
+            v => r.BossDefenseCurveRate = v, "×",
+            T("Multiplier on the T4–T5 boss defense curve target. 1.0 = default curve; stacks with extreme defense; 0.1–10."));
         var extremeDefenseToggle = Toggle(T("Extreme T4–T5 boss defense"),
             r.ExtremeBossDefense, v => r.ExtremeBossDefense = v,
             T("Off uses the regular T4–T5 boss defense curve. On ramps defense from 1× at the T4 floor to 30× the regular curve at the top of T5."));
@@ -324,6 +349,9 @@ public sealed partial class MainWindow
         {
             r.BossHp = (double[])RandomizerKit.DefaultBossHp.Clone();
             r.BossSpeed = RandomizerKit.DefaultBossSpeed;
+            r.BossAttackCurveRate = RandomizerKit.DefaultBossAttackCurveRate;
+            r.BossSpeedCurveRate = RandomizerKit.DefaultBossSpeedCurveRate;
+            r.BossDefenseCurveRate = RandomizerKit.DefaultBossDefenseCurveRate;
             r.ExtremeBossDefense = false;
             MarkCustom();
             RebuildTabs();
@@ -340,6 +368,9 @@ public sealed partial class MainWindow
             regularReset.IsEnabled = regularBoosts;
             bossHpRow.IsEnabled = stats;
             bossSpeedRow.IsEnabled = stats;
+            attackCurveRow.IsEnabled = stats;
+            speedCurveRow.IsEnabled = stats;
+            defenseCurveRow.IsEnabled = stats;
             extremeDefenseToggle.IsEnabled = stats;
             bossReset.IsEnabled = stats;
         }
@@ -373,6 +404,12 @@ public sealed partial class MainWindow
             bossHpRow,
             Note(T("T4–T5 boss HP uses the hidden endgame curve and has no exposed control.")),
             bossSpeedRow,
+            Note(T("Boss speed boost applies to T1–T3; T4–T5 speed uses the speed curve rate below.")),
+            SubHead(T("T4–T5 boss curve rates")),
+            Note(T("Multipliers on the T4–T5 Attack, Speed and Defense curve targets. 1.0 = default curve.")),
+            attackCurveRow,
+            speedCurveRow,
+            defenseCurveRow,
             extremeDefenseToggle,
             bossReset);
     }

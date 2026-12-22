@@ -18,11 +18,13 @@ server requirement. A player can open it directly from `file://`.
 |---|---|
 | **Nevrons** | Every enemy row by area. Effective in-fight HP / ATK / SPD / XP / Chroma, all `EnemyScaling` multipliers, raw `EnemyStats`, location, encounter rows and every seed drop with its percentage. |
 | **Chests** | The seed's `DT_ChestsContent` rows grouped by area. Each chest lists its direct item slots and chances; upgrade-table references are marked as rolls. |
-| **Pictos** | Stat multipliers, Chroma multiplier, Lumina cost, master-battles, descriptions and seed chest / Nevron sources. T1–T5 bands from the randomizer catalog. |
+| **Shops** | The seed's staged `DT_Merchant_*` tables grouped by area, with tier, level and every stocked item and quantity. Shop purchases are cross-linked in each item's Sources table. |
+| **Pictos** | Stat multipliers, Chroma multiplier, Lumina cost, master-battles, descriptions and seed shop / chest / Nevron sources. T1–T5 bands from the randomizer catalog. |
 | **Chroma** | Chroma Pack source table plus Chroma-per-kill ranking for the seed. |
 | **Key Items** | Quest keys, inks, cakes, unlocks and story objects, with descriptions and known fixed sources. |
 | **Tints** | Consumable healing / energy / revive / party tints and their tint shards. |
 | **Weapons** | The seed's rolled owner, damage element, free-aim element, base multipliers, Chroma multiplier, attribute scaling grades and all five level passives. |
+| **Coverage** | Per-tier T1–T5 weapon and picto totals, covered/missing counts, coverage percentage, distinct shop/chest/drop/story coverage and the uncovered items for each tier. Story grants include starter weapons, dialogue rewards and fixed quest rewards. |
 | **All Items** | The full item catalogue with category filters (pictos, weapons, key items, cosmetics, catalysts, music, journals, feet, DLC, cut content). |
 
 ### Dataset switch
@@ -32,8 +34,11 @@ The top bar switches **Nevron data** between:
 - **Seed `<n>`** — the staged `work/mod` tables from the pack just built.
 - **Vanilla** — the original `work/enemies.json` rows, for comparison.
 
-Drop/source lists always use the seed's staged chest and enemy tables. The
-vanilla dataset is only the enemy-stat comparison.
+Drop/source lists always use the seed's staged chest, enemy and merchant
+tables, plus the staged dialogue rewards, fixed quest grants and starter
+weapons. Each story grant names the specific dialogue/quest/starting source
+(for example "Golgra's tournament gift — Maelle" or "Hidden Arena Keeper
+reward"). The vanilla dataset is only the enemy-stat comparison.
 
 Picto names, effects and Lumina costs are read from the staged
 `DT_PassiveEffects`, `DT_PictosDefinitions`, `ST_PassiveEffects` and `ST_Items`

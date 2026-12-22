@@ -3,6 +3,7 @@ using UAssetAPI.ExportTypes;
 using UAssetAPI.PropertyTypes.Objects;
 using UAssetAPI.PropertyTypes.Structs;
 using UAssetAPI.UnrealTypes;
+using UAssetAPI.Unversioned;
 namespace E33ModEditor.Core.Loot;
 
 /// <summary>
@@ -12,6 +13,29 @@ namespace E33ModEditor.Core.Loot;
 public static class RandomizerKit
 {
     public const string ChestsTable = "DT_ChestsContent";
+
+    /// <summary>
+    /// Shared row used by the 12 world-map underwater "sea" treasures. Vanilla
+    /// gives 5 Lumina; the randomizer turns it into one weighted section so
+    /// every sea chest rolls one of three equal outcomes (T4 picto / 21 Lumina
+    /// / 21 Grandiose Catalyst).
+    /// </summary>
+    public const string SeaChestRow = "Chest_Generic_5xLuminaPoint";
+
+    /// <summary>
+    /// Blueprint used only by the 12 underwater world-map sea chests. Its CDO
+    /// gets a T4 encounter-level override so those chests roll T4 item levels
+    /// without changing world-map encounter scaling for anything else.
+    /// </summary>
+    public const string SeaChestBlueprint = "BP_Chest_Regular_Worldmap_Underwater";
+
+    /// <summary>
+    /// <c>DT_ChestLootParameters</c> row with min/max encounter level 70:
+    /// <c>GetItemLevelFromLootContext</c> yields <c>ceil(70 / 3) = 24</c>, in
+    /// the T4 item-level band (21–26).
+    /// </summary>
+    public const string SeaChestLootParameterRow = "Endgame_TwilightSanctuary";
+
     public const string EnemiesTable = "DT_jRPG_Enemies";
     public const string WeaponsTable = "DT_WeaponDefinitions";
 
@@ -75,16 +99,17 @@ public static class RandomizerKit
         public bool WeaponStats { get; set; } = true;
 
         /// <summary>
-        /// Experimental: rewrite encounter rosters with extra enemies (up to
-        /// <see cref="MaxEnemiesPerBattle"/>) and patch the battle assets so
+        /// Experimental: rewrite encounter rosters with extra enemies (up to the
+        /// tier cap and <see cref="MaxEnemiesPerBattle"/>) and patch the battle assets so
         /// slots 4+ spawn and display. Off by default; the field-side capacity
         /// is harmless when no encounter asks for more than four enemies.
         /// </summary>
         public bool BattleGroups { get; set; } = false;
         /// <summary>Largest group the randomizer may create (1–
         /// <see cref="BattleGroupKit.FieldCapacity"/>; values above four also
-        /// trigger the field-capacity patch).</summary>
-        public int MaxEnemiesPerBattle { get; set; } = 5;
+        /// trigger the field-capacity patch). This is an outer ceiling: each
+        /// encounter is still capped by its tier (T1 3, T2 4, T3 5, T4 6, T5 7).</summary>
+        public int MaxEnemiesPerBattle { get; set; } = 7;
         /// <summary>Field capacity to patch independently of
         /// <see cref="MaxEnemiesPerBattle"/> (0 = use the roster max). Lets a test
         /// patch 32 battle slots while normal fights stay small.</summary>
@@ -102,15 +127,18 @@ public static class RandomizerKit
         /// at the end. Bosses/specials are excluded before this happens.</summary>
         public bool ShuffleBattleRosters { get; set; } = true;
         /// <summary>
-        /// Experimental: pre-generate variant encounter rows and re-roll the
-        /// world enemy's encounter on every battle start, so attacking the same
-        /// overworld enemy does not always produce the same group. Off by
-        /// default; uses <see cref="BattleVariants"/> variants per encounter.
+        /// Pre-generate variant encounter rows and re-roll the world enemy's
+        /// encounter on every battle start, so attacking the same overworld
+        /// enemy does not always produce the same group. On by default for all
+        /// 1.5.0 seeds; every eligible encounter gets 16 possible rosters (the
+        /// base row plus 15 generated variants).
         /// </summary>
-        public bool RandomBattles { get; set; } = false;
-        /// <summary>Variant encounter rows generated per eligible encounter for
-        /// <see cref="RandomBattles"/> (1–8).</summary>
-        public int BattleVariants { get; set; } = 3;
+        public bool RandomBattles { get; set; } = true;
+        /// <summary>Legacy compatibility value for the runtime variant count.
+        /// Kept for profile round-tripping; runtime battles always generate
+        /// <see cref="BattleGroupKit.ExtraVariantCount"/> variants (16 total
+        /// including the rewritten base row).</summary>
+        public int BattleVariants { get; set; } = BattleGroupKit.ExtraVariantCount;
         /// <summary>Optional encounter-id prefix for a first-pass test area.
         /// Flying Waters encounters use <c>GO_</c>. Empty means every eligible
         /// encounter table row.</summary>
@@ -126,11 +154,28 @@ public static class RandomizerKit
         public double[] AttackLo { get; set; } = (double[])DefaultAttackLo.Clone();
         public double[] AttackHi { get; set; } = (double[])DefaultAttackHi.Clone();
         /// <summary>
-        /// Dedicated boss Speed multiplier applied on top of whatever factor a
-        /// boss row rolled, for every tier (regular enemies unaffected).
-        /// Default 2.0 => a T3 boss averages ~2.36x vanilla speed.
+        /// Dedicated boss Speed multiplier applied on top of whatever band
+        /// factor a non-curve boss row rolled (T1–T3; regular enemies
+        /// unaffected). Default 2.0 => a T3 boss averages ~2.36x vanilla
+        /// speed. T4–T5 curve rows use <see cref="BossSpeedCurveRate"/>.
         /// </summary>
         public double BossSpeed { get; set; } = DefaultBossSpeed;
+        /// <summary>
+        /// Multiplier on the T4–T5 boss Attack curve target. 1.0 = default
+        /// curve; 0.1–10. Applies to curve rows (not story absolute pins).
+        /// </summary>
+        public double BossAttackCurveRate { get; set; } = DefaultBossAttackCurveRate;
+        /// <summary>
+        /// Multiplier on the T4–T5 boss Speed curve target. 1.0 = the default
+        /// curve calibrated to sit ~20% above regular Nevrons on average and
+        /// above the regular maximum as a floor; 0.1–10.
+        /// </summary>
+        public double BossSpeedCurveRate { get; set; } = DefaultBossSpeedCurveRate;
+        /// <summary>
+        /// Multiplier on the T4–T5 boss Defense curve target. 1.0 = default
+        /// curve; stacks with <see cref="ExtremeBossDefense"/>; 0.1–10.
+        /// </summary>
+        public double BossDefenseCurveRate { get; set; } = DefaultBossDefenseCurveRate;
         /// <summary>
         /// Alternate T4–T5 defense curve: 1× at the T4 floor, ramping to 30×
         /// the regular curve at the top of T5. Off keeps the regular curve.
@@ -179,8 +224,17 @@ public static class RandomizerKit
     public const double FlyingHpFactor = 0.33;
     public static readonly double[] DefaultAttackLo = { 1.20, 1.35, 1.55, 1.75, 2.15 };
     public static readonly double[] DefaultAttackHi = { 1.30, 1.50, 1.70, 2.05, 2.45 };
-    /// <summary>Boss-only Speed multiplier on top of the rolled base band (all tiers).</summary>
+    /// <summary>Boss-only Speed multiplier on top of the rolled base band (T1–T3).</summary>
     public const double DefaultBossSpeed = 2.0;
+    public const double DefaultBossAttackCurveRate = 1.0;
+    public const double DefaultBossSpeedCurveRate = 1.0;
+    public const double DefaultBossDefenseCurveRate = 1.0;
+    public const double MinBossCurveRate = 0.1;
+    public const double MaxBossCurveRate = 10.0;
+
+    /// <summary>Clamp a user-supplied T4–T5 curve rate to the supported range.</summary>
+    public static double ClampBossCurveRate(double value) =>
+        Math.Clamp(double.IsFinite(value) ? value : 1.0, MinBossCurveRate, MaxBossCurveRate);
 
     // Starting weapons – randomized within joining tier (Gustave exception T3)
     private static readonly Dictionary<string, (string Character, int JoinTier)> StartingWeapons = new(StringComparer.OrdinalIgnoreCase)
@@ -192,6 +246,14 @@ public static class RandomizerKit
         ["Verleso"] = ("Verso", 3),
         ["Monocaro"] = ("Monoco", 3),
     };
+
+    /// <summary>Starter weapon grants exposed to the spoiler codex.</summary>
+    public static IReadOnlyList<(string ItemId, string Owner, int JoinTier)> StarterWeaponGrants =>
+        StartingWeapons
+            .Select(kv => (ItemId: kv.Key, Owner: kv.Value.Character, JoinTier: kv.Value.JoinTier))
+            .OrderBy(x => x.JoinTier)
+            .ThenBy(x => x.Owner, StringComparer.OrdinalIgnoreCase)
+            .ToList();
 
     /// <summary>
     /// Roster gate: a weapon may only appear in a shop, chest or drop whose
@@ -234,6 +296,9 @@ public static class RandomizerKit
         "Deminerim", "AutoShell", "Recovery", "HealingParry", "ProtectingHeal", "LongerShell",
     };
 
+    /// <summary>Fixed quest-reward IDs exposed to the spoiler codex.</summary>
+    public static IReadOnlyCollection<string> FixedQuestRewardIds => GuaranteedQuestRewards;
+
     /// <summary>
     /// Per-pack placement state: every picto/weapon already handed out by an
     /// earlier chest, drop or shop roll. Shared across all three sources in
@@ -248,6 +313,14 @@ public static class RandomizerKit
         /// and quest-guaranteed gear (white-nevron rewards).
         /// </summary>
         private HashSet<string> PreSeeded { get; } = new(StringComparer.Ordinal);
+
+        /// <summary>True for fixed starters / quest-guaranteed gear that the
+        /// randomizer deliberately excludes from loot pools.</summary>
+        public bool IsPreSeeded(string id) => PreSeeded.Contains(id);
+
+        /// <summary>Releases a pre-seeded ID once a story grant replaces it, so
+        /// the original becomes a normal lootable item again.</summary>
+        public void ReleasePreSeeded(string id) => PreSeeded.Remove(id);
 
         public LootPlacement()
         {
@@ -808,11 +881,18 @@ public static class RandomizerKit
 
         // White-nevron dialogue grants draw first so their replacements are
         // reserved before anything else rolls; swapped originals go back to
-        // pools so they stay obtainable somewhere.
+        // pools so they stay obtainable somewhere. Dialogue rewards live in
+        // Blueprint CDOs, not loot tables, so remember them for the final
+        // table-backed coverage audit.
+        var nonTableRewards = new HashSet<string>(StringComparer.Ordinal);
         if (s.EnemyDrops)
         {
-            var swaps = DialogueRewardKit.Apply(modDir, catalog, rng, placement);
-            foreach (var original in swaps.Keys) placement.Placed.Remove(original);
+            var swaps = DialogueRewardKit.Apply(modDir, catalog, rng, placement, nonTableRewards);
+            foreach (var original in swaps.Keys)
+            {
+                placement.Placed.Remove(original);
+                placement.ReleasePreSeeded(original);
+            }
         }
 
         if (!s.Chests && !s.PaintCages) RestoreVanilla(modDir, ChestsTable);
@@ -890,8 +970,13 @@ public static class RandomizerKit
             placement.AllocateByArea(catalog, new Random(seed ^ 0x51ED2701),
                 includeChests: s.Chests,
                 includePaintCages: s.PaintCages);
-            n += RandomizeChests(modDir, catalog, rng, s, placement);
+            n += RandomizeChests(modDir, catalog, rng, s, placement, nonTableRewards);
             placement.ReleaseAll();
+            if (s.Chests)
+            {
+                n += ApplySeaChestLootLevel(modDir);
+                n += LootSystemFixKit.Apply(modDir);
+            }
         }
         // Weapon stats roll only with passives. If passives are off the entire
         // weapon definition (three vanilla effects at Level2-4, stats, element)
@@ -1148,7 +1233,66 @@ public static class RandomizerKit
     // 10,000 to 54,000. Everything downstream multiplies the row's attack
     // share into this max, so the pool split is unchanged.
     private static double CurveAtkMax(int level) => 6_000 + 54_000 * Math.Pow(CurveT(level), CurveP);
+    // Legacy/story-pin speed reference (L99 = 15,000). T4/T5 curve rows now use
+    // BossSpeedCurveTarget(), anchored to the regular Nevron speed band so the
+    // old 5,000–15,000 scale can no longer fall below buffed regulars.
     private static double CurveSpdMax(int level) => 5_000 + 10_000 * Math.Pow(CurveT(level), CurveP);
+
+    /// <summary>
+    /// Regular Nevron speed anchor for a tier at a level: Regular archetype
+    /// Speed[level] × the midpoint stat band × the default regular speed
+    /// bonus. T4/T5 boss curves are anchored to this baseline so the regular
+    /// enemy buff/band can never outrun them.
+    /// </summary>
+    public static double RegularSpeedAnchor(int level, int tier)
+    {
+        level = Math.Clamp(level, 1, 99);
+        var i = Math.Clamp(tier, 1, 5) - 1;
+        var baseSpeed = EnemyStatCurves.Value(level, "Speed", false);
+        var midBand = (DefaultStatLo[i] + DefaultStatHi[i]) / 2.0;
+        return baseSpeed * midBand * (1 + RegularEnemyBuffKit.DefaultSpeedBonus[i]);
+    }
+
+    /// <summary>Default speed share (0.70 attack / 0.30 defense).</summary>
+    public static double BossSpeedDefaultShare =>
+        Math.Sqrt(ShareBudgetSq - 0.70 * 0.70 - 0.30 * 0.30);
+
+    /// <summary>Speed-curve multiple at the 0.20 share floor; &gt; max band ratio.</summary>
+    public const double BossSpeedCurveFloorMultiple = 1.12;
+    /// <summary>Speed-curve multiple at the default 0.4123 share (≈20% above regular).</summary>
+    public const double BossSpeedCurveDefaultMultiple = 1.20;
+
+    /// <summary>
+    /// Maps the pooled speed share (0.20 floor … default 0.4123 … speedster)
+    /// to a role multiplier around the regular speed anchor: 1.12× at the
+    /// floor (above the maximum regular band roll), 1.20× at the default
+    /// share, and up to ~1.35× for speedsters. Average over the boss roster is
+    /// ~1.20× regular.
+    /// </summary>
+    public static double SpeedRoleMultiplier(double spdShare)
+    {
+        var s = Math.Clamp(spdShare, ShareFloor, 1.0);
+        var d = BossSpeedDefaultShare;
+        var slope = (BossSpeedCurveDefaultMultiple - BossSpeedCurveFloorMultiple) / (d - ShareFloor);
+        return BossSpeedCurveFloorMultiple + (s - ShareFloor) * slope;
+    }
+
+    /// <summary>Absolute T4/T5 boss Speed curve target for one row.</summary>
+    public static double BossSpeedCurveTarget(int level, int tier, double spdShare,
+        double speedCurveRate = DefaultBossSpeedCurveRate) =>
+        RegularSpeedAnchor(level, tier) * SpeedRoleMultiplier(spdShare)
+        * ClampBossCurveRate(speedCurveRate);
+
+    /// <summary>Absolute T4/T5 boss Attack curve target for one row.</summary>
+    public static double BossAttackCurveTarget(int level, double atkShare,
+        double attackCurveRate = DefaultBossAttackCurveRate) =>
+        atkShare * CurveAtkMax(level) * ClampBossCurveRate(attackCurveRate);
+
+    /// <summary>Absolute T4/T5 boss Defense curve target for one row.</summary>
+    public static double BossDefenseCurveTarget(int level, double defShare,
+        bool extremeDefense, double defenseCurveRate = DefaultBossDefenseCurveRate) =>
+        defShare * EnemyDefenseKit.MaxDefense(level, extremeDefense)
+        * ClampBossCurveRate(defenseCurveRate);
 
     // Reward rule: boss/alpha XP is expressed directly in level-ups, rising
     // steadily from 1 level at the T4 floor (level 60) to 3 levels at level 99.
@@ -1432,10 +1576,12 @@ public static class RandomizerKit
 
     /// <summary>Absolute HP/ATK/SPD/DEF targets for a boss/alpha row, or false
     /// when the row keeps its story treatment. Attack/speed/defense shares come
-    /// resolved from the pool (see <see cref="ResolveShares"/>).</summary>
+    /// resolved from the pool (see <see cref="ResolveShares"/>); the three
+    /// T4–T5 curve rates multiply the Attack/Speed/Defense targets.</summary>
     private static bool TryCurveTarget(
         string id, LootCatalog.EnemyInfo? enemy, int tableLevel, LootCatalog catalog,
-        double atkShare, double spdShare, double defShare, bool extremeDefense,
+        double atkShare, double spdShare, double defShare, int tier, bool extremeDefense,
+        double attackCurveRate, double speedCurveRate, double defenseCurveRate,
         out double hp, out double atk, out double spd, out double def)
     {
         hp = atk = spd = def = 0;
@@ -1448,16 +1594,16 @@ public static class RandomizerKit
             var (_, sMain, dMain) = ResolveShares(mshare,
                 BossDefShare.GetValueOrDefault(main, DefaultDefShare));
             hp = CurveHp(mlvl) * 0.1;
-            atk = mshare * CurveAtkMax(mlvl) * 0.5;
-            spd = sMain * CurveSpdMax(mlvl) * 0.5;
-            def = dMain * EnemyDefenseKit.MaxDefense(mlvl, extremeDefense) * 0.5;
+            atk = BossAttackCurveTarget(mlvl, mshare, attackCurveRate) * 0.5;
+            spd = BossSpeedCurveTarget(mlvl, tier, sMain, speedCurveRate) * 0.5;
+            def = BossDefenseCurveTarget(mlvl, dMain, extremeDefense, defenseCurveRate) * 0.5;
             return true;
         }
         int level = CurveLevel(id, tableLevel, enemy);
         hp = CurveHp(level);
-        atk = atkShare * CurveAtkMax(level);
-        spd = spdShare * CurveSpdMax(level);
-        def = defShare * EnemyDefenseKit.MaxDefense(level, extremeDefense);
+        atk = BossAttackCurveTarget(level, atkShare, attackCurveRate);
+        spd = BossSpeedCurveTarget(level, tier, spdShare, speedCurveRate);
+        def = BossDefenseCurveTarget(level, defShare, extremeDefense, defenseCurveRate);
         return true;
     }
 
@@ -1618,15 +1764,19 @@ public static class RandomizerKit
         };
 
     /// <summary>
-    /// Battle-reward tuning for the story Dualliste phases: vanilla-relative
-    /// factor for Experience and Chroma only (vanilla × 12). HP keeps
-    /// BossHpOverride, everything else keeps normal T2 boss treatment.
+    /// Per-row flat battle-reward tuning: vanilla-relative factor for
+    /// Experience and Chroma only. Dualliste's story phases use ×12; the
+    /// Verso's Drafts balloon Gestral is a non-battle row whose vanilla
+    /// IsBoss flag would otherwise give it the T5 boss payout, so it is held
+    /// at ×1.5 (matching the Strong-archetype regular Nevrons in that L86
+    /// area: 253,125 XP / 3,141 Chroma) instead of the level-linked reward.
     /// Deterministic: no RNG draws.
     /// </summary>
     private static readonly Dictionary<string, double> BossXpChromaOverride = new(StringComparer.OrdinalIgnoreCase)
     {
         ["FB_Dualliste_Phase1"] = 12,
         ["FB_Dualliste_Phase2"] = 12,
+        ["VD_GestralBalloon"] = 1.5,
     };
 
     private static readonly HashSet<string> StoryFinaleOverride = new(StringComparer.OrdinalIgnoreCase)
@@ -1789,7 +1939,8 @@ public static class RandomizerKit
     /// <summary>Chroma Elixir Shard — the capacity shard for the party heal.</summary>
     private const string ChromaElixirShardId = "PartyHealShard";
 
-    private static int RandomizeChests(string modDir, LootCatalog catalog, Random rng, Settings s, LootPlacement placement)
+    private static int RandomizeChests(string modDir, LootCatalog catalog, Random rng, Settings s,
+        LootPlacement placement, ISet<string> nonTableRewards)
     {
         var path = CopyTable(ChestsTable, modDir);
         var ed = new DataTableEditor(path);
@@ -1823,6 +1974,12 @@ public static class RandomizerKit
         // (tier, the row's LootTableSections array, a single-entry section's
         // LootEntries array, asset) — one slot per drop.
         var inject = new List<(int Tier, ArrayPropertyData Sections, ArrayPropertyData Entries, UAsset Asset)>();
+        // (rolled entry, chest tier, chest area key) — ChromaPack / Lumina
+        // entries that the coverage pass may repurpose for still-unplaced gear.
+        var swappable = new List<(StructPropertyData Entry, int Tier, string AreaKey)>();
+        // (tier, area key, LootTableSections array) — rows eligible to receive
+        // an extra single-entry section if every swappable slot is exhausted.
+        var chestRows = new List<(int Tier, string AreaKey, ArrayPropertyData Sections)>();
 
         // Sticky shares: an area's allocated gear is owner-only until its own
         // chest rows are all processed, then the leftovers release to everyone.
@@ -1888,6 +2045,37 @@ public static class RandomizerKit
                 else if (Named(sec.Value, "ChancePercent") is FloatPropertyData fc)
                     fc.Value = 100f;
                 entries.Value = new PropertyData[] { MakeChestEntry(ed.Asset, dummyEntry, gear) };
+                sections.Value = new PropertyData[] { sec };
+                changed++;
+                continue;
+            }
+
+            if (string.Equals(id, SeaChestRow, StringComparison.OrdinalIgnoreCase))
+            {
+                // Sea chests share one row, so the equal 1/3 outcome belongs in
+                // a single weighted section (one game draw per chest). T4
+                // pictos each carry weight 1; Lumina and Grandeose each carry
+                // the total T4 weight, making the three buckets exactly equal.
+                var sec = (StructPropertyData)dummySection.Clone();
+                if (Named(sec.Value, "ChancePercent") is DoublePropertyData sdc)
+                    sdc.Value = 100;
+                else if (Named(sec.Value, "ChancePercent") is FloatPropertyData sfc)
+                    sfc.Value = 100f;
+                var entries = Named(sec.Value, "LootEntries") as ArrayPropertyData;
+                if (entries is null) continue;
+                var t4Pictos = Pool(catalog, "Pictos", 4)
+                    .Distinct(StringComparer.Ordinal)
+                    .OrderBy(x => x, StringComparer.Ordinal)
+                    .ToList();
+                var bucketWeight = Math.Max(1, t4Pictos.Count);
+                var picks = new List<PropertyData>();
+                foreach (var pictosId in t4Pictos)
+                    picks.Add(MakeChestEntry(ed.Asset, dummyEntry, pictosId));
+                picks.Add(MakeChestEntry(ed.Asset, dummyEntry, "Consumable_LuminaPoint", 21, bucketWeight));
+                picks.Add(MakeChestEntry(ed.Asset, dummyEntry, "UpgradeMaterial_Level4", 21, bucketWeight));
+                if (refs is not null)
+                    refs.Value = Array.Empty<PropertyData>();
+                entries.Value = picks.ToArray();
                 sections.Value = new PropertyData[] { sec };
                 changed++;
                 continue;
@@ -1963,12 +2151,17 @@ public static class RandomizerKit
                     // weapon or catalyst into a gear-banned area chest.
                     if (gearBanned && IsChestBannedDrop(catalog, drop))
                         drop = ChromaForTier(tier, rng);
-                    AddDrop(MakeChestEntry(ed.Asset, dummyEntry, drop));
+                    var rolled = MakeChestEntry(ed.Asset, dummyEntry, drop);
+                    AddDrop(rolled);
+                    if (IsSwappable(drop))
+                        swappable.Add((rolled, tier, areaKey));
                 }
                 if (newSections.Count == 0) continue;
 
                 sections.Value = newSections.ToArray();
                 changed++;
+                if (tier is >= 1 and <= 5)
+                    chestRows.Add((tier, areaKey, sections));
                 // Collect for guaranteed injections (all tiers 1-5, equally distributed)
                 if (tier is >= 1 and <= 5)
                     foreach (var es in slots)
@@ -1979,8 +2172,275 @@ public static class RandomizerKit
         // Tint / shape quotas are satisfied by overriding rolled lumina/chroma
         // drops, not by adding extra entries.
         changed += PlaceShardsAndShapes(inject, dummyEntry, s, rng);
+        // Coverage last: every tiered weapon/picto left unplaced by the
+        // dialogue/boss/enemy/shop/chest passes is written into a ChromaPack
+        // chest slot of a compatible area tier (falling back to Lumina, then
+        // a new section, only if swappable entries run out). This runs after
+        // shard/shape quotas so those guaranteed capacity items are not lost.
+        if (s.Chests)
+            changed += FillUncoveredChestDrops(modDir, catalog, placement, nonTableRewards,
+                ed, ed.Asset, dummyEntry, swappable, chestRows, rng, s.EnemyDrops, s.Merchants);
         ed.Save(path);
         return changed;
+    }
+
+    /// <summary>
+    /// Reads every item id actually present in staged loot sources: the
+    /// in-memory chest table plus the saved enemy and merchant tables. Auditing
+    /// the real tables (rather than trusting <see cref="LootPlacement.Placed"/>)
+    /// catches an id marked placed by a pass whose row was later replaced or
+    /// skipped, which would otherwise leave a permanent coverage hole.
+    /// </summary>
+    private static HashSet<string> CollectPresentSourceItems(
+        string modDir, LootCatalog catalog, DataTableEditor chests,
+        bool includeEnemies, bool includeMerchants)
+    {
+        var present = new HashSet<string>(StringComparer.Ordinal);
+        void Add(string? raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) return;
+            present.Add(WeaponFamilyIdentityKit.CanonicalId(raw.Trim()));
+        }
+
+        var chestAreas = catalog.Checks
+            .Where(c => c.Source == "Chest" || c.Source == LootCatalog.PaintCageSource)
+            .GroupBy(c => c.Id, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First().Area, StringComparer.OrdinalIgnoreCase);
+        bool CutChest(string id)
+        {
+            var lower = id.ToLowerInvariant();
+            if (lower.Contains("placeholder") || lower.Contains("test") || lower.Contains("cut"))
+                return true;
+            return chestAreas.TryGetValue(id, out var area) && area is "Placeholder" or "Cut Content";
+        }
+
+        foreach (var row in chests.Table.Table.Data)
+        {
+            var rowId = DataTableEditor.CleanName(row.Name);
+            if (CutChest(rowId)) continue;
+            if (Named(row.Value, "LootTableSections") is not ArrayPropertyData sections) continue;
+            foreach (var section in sections.Value.OfType<StructPropertyData>())
+            {
+                if (Named(section.Value, "LootEntries") is not ArrayPropertyData entries) continue;
+                foreach (var entry in entries.Value.OfType<StructPropertyData>())
+                    Add(ChestItemId(entry));
+            }
+        }
+
+        if (includeEnemies)
+        {
+            var enemiesPath = FileCopy.FindUnder(modDir, EnemiesTable + ".uasset");
+            if (enemiesPath is not null)
+            {
+                try
+                {
+                    var enemies = new DataTableEditor(enemiesPath);
+                    foreach (var row in enemies.Table.Table.Data)
+                    {
+                        var id = DataTableEditor.CleanName(row.Name);
+                        if (id.StartsWith("Test_", StringComparison.OrdinalIgnoreCase)) continue;
+                        if (catalog.Enemies.TryGetValue(id, out var info) && info.CutContent) continue;
+                        if (Named(row.Value, "PossibleLoot") is not ArrayPropertyData loot) continue;
+                        foreach (var entry in loot.Value.OfType<StructPropertyData>())
+                            Add(DropItemId(entry));
+                    }
+                }
+                catch
+                {
+                    // Leave the chest-scanned set intact; anything still missing
+                    // is repaired below or reported as unresolved.
+                }
+            }
+        }
+
+        if (includeMerchants && Directory.Exists(modDir))
+        {
+            foreach (var path in Directory.EnumerateFiles(modDir, "DT_Merchant_*.uasset", SearchOption.AllDirectories))
+            {
+                try
+                {
+                    var shop = new DataTableEditor(path);
+                    foreach (var row in shop.Table.Table.Data)
+                    {
+                        Add(DataTableEditor.CleanName(row.Name));
+                        if (Named(row.Value, "ItemRowName") is NamePropertyData nm)
+                            Add(nm.Value?.ToString());
+                    }
+                }
+                catch
+                {
+                    // Optional merchant table; do not let a malformed extract hide
+                    // actual coverage gaps elsewhere.
+                }
+            }
+        }
+        return present;
+    }
+
+    /// <summary>
+    /// Guarantees every tiered weapon and picto is obtainable: after the
+    /// normal source order, any id in the packed tier pools that is absent
+    /// from the actual staged chest, enemy and shop tables is written into a
+    /// randomized chest entry, preferring ChromaPack drops (then LuminaPoint,
+    /// then a new section) in a chest whose tier is compatible. The item's own
+    /// tier is tried first, then higher tiers, then lower ones. Roster-gated
+    /// weapons only land in tiers where their owner is available (e.g.
+    /// Monoco's T2 weapons go to T3+ chests), and the gear-banned Dark Shores /
+    /// Frozen Hearts chests never receive weapons or Defense pictos. Fixed
+    /// starters/quest rewards and dialogue grants are excluded because they
+    /// live outside the loot tables on purpose. Returns the number of entries
+    /// rewritten.
+    /// </summary>
+    private static int FillUncoveredChestDrops(
+        string modDir, LootCatalog catalog, LootPlacement placement, ISet<string> nonTableRewards,
+        DataTableEditor chests, UAsset asset,
+        StructPropertyData dummyEntry,
+        List<(StructPropertyData Entry, int Tier, string AreaKey)> swappable,
+        List<(int Tier, string AreaKey, ArrayPropertyData Sections)> chestRows,
+        Random rng, bool includeEnemies, bool includeMerchants)
+    {
+        var present = CollectPresentSourceItems(modDir, catalog, chests, includeEnemies, includeMerchants);
+        var missing = new List<(string Type, int Tier, string Id)>();
+        const int inventoryTierLimit = LootCatalog.MaxTier;
+        for (int tier = 1; tier <= inventoryTierLimit; tier++)
+        {
+            foreach (var type in new[] { "Pictos", "Weapon" })
+            {
+                foreach (var id in Pool(catalog, type, tier))
+                {
+                    if (placement.IsPreSeeded(id)) continue;
+                    var canonical = WeaponFamilyIdentityKit.CanonicalId(id);
+                    if (nonTableRewards.Contains(canonical)) continue;
+                    if (present.Contains(canonical)) continue;
+                    missing.Add((type, tier, id));
+                }
+            }
+        }
+        if (missing.Count == 0) return 0;
+
+        static IEnumerable<int> TierPreference(int want)
+        {
+            yield return want;
+            for (int t = want + 1; t <= inventoryTierLimit; t++) yield return t;
+            for (int t = want - 1; t >= 1; t--) yield return t;
+        }
+
+        bool Eligible(string type, int tier, string id, int chestTier, string areaKey)
+        {
+            if (chestTier < 1 || chestTier > inventoryTierLimit) return false;
+            if (type == "Weapon"
+                && !WeaponAllowedAtTier(catalog, "Weapon", id, chestTier))
+                return false;
+            if (ChestGearBanned(areaKey) && IsChestBannedDrop(catalog, id))
+                return false;
+            return true;
+        }
+
+        bool IsChromaEntry(StructPropertyData entry) =>
+            ChromaPackIds.Contains(ChestItemId(entry) ?? "", StringComparer.Ordinal);
+
+        bool IsLuminaEntry(StructPropertyData entry) =>
+            string.Equals(ChestItemId(entry), "Consumable_LuminaPoint", StringComparison.Ordinal);
+
+        bool SwapEntry(StructPropertyData entry, string rawId)
+        {
+            var id = WeaponFamilyIdentityKit.FieldLootId(rawId);
+            asset.AddNameReference(FString.FromString(id));
+            if (Named(entry.Value, "ItemID") is not NamePropertyData nm) return false;
+            nm.Value = new FName(asset, id);
+            if (Named(entry.Value, "Quantity") is IntPropertyData q) q.Value = 1;
+            if (Named(entry.Value, "Weight") is IntPropertyData w) w.Value = 1;
+            return true;
+        }
+
+        int filled = 0, chromaFilled = 0, luminaFilled = 0, sectionFilled = 0, unresolved = 0;
+        foreach (var (type, wantTier, id) in missing)
+        {
+            bool done = false;
+
+            // Phase 1: replace a ChromaPack drop.
+            foreach (var tier in TierPreference(wantTier))
+            {
+                var candidates = new List<StructPropertyData>();
+                foreach (var slot in swappable)
+                    if (slot.Tier == tier
+                        && IsChromaEntry(slot.Entry)
+                        && Eligible(type, tier, id, slot.Tier, slot.AreaKey))
+                        candidates.Add(slot.Entry);
+                if (candidates.Count == 0) continue;
+                var chosen = candidates[rng.Next(candidates.Count)];
+                if (SwapEntry(chosen, id))
+                {
+                    placement.Placed.Add(id);
+                    filled++;
+                    chromaFilled++;
+                    done = true;
+                    break;
+                }
+            }
+            if (done) continue;
+
+            // Phase 2: no ChromaPack slot left — repurpose a one-point Lumina.
+            foreach (var tier in TierPreference(wantTier))
+            {
+                var candidates = new List<StructPropertyData>();
+                foreach (var slot in swappable)
+                    if (slot.Tier == tier
+                        && IsLuminaEntry(slot.Entry)
+                        && Eligible(type, tier, id, slot.Tier, slot.AreaKey))
+                        candidates.Add(slot.Entry);
+                if (candidates.Count == 0) continue;
+                var chosen = candidates[rng.Next(candidates.Count)];
+                if (SwapEntry(chosen, id))
+                {
+                    placement.Placed.Add(id);
+                    filled++;
+                    luminaFilled++;
+                    done = true;
+                    break;
+                }
+            }
+            if (done) continue;
+
+            // Phase 3: add a new single-entry section to a compatible chest.
+            foreach (var tier in TierPreference(wantTier))
+            {
+                var eligibleRows = chestRows
+                    .Where(r => r.Tier == tier
+                        && Eligible(type, tier, id, r.Tier, r.AreaKey)
+                        && r.Sections.Value.OfType<StructPropertyData>().Any())
+                    .ToList();
+                if (eligibleRows.Count == 0) continue;
+                var row = eligibleRows[rng.Next(eligibleRows.Count)];
+                var template = row.Sections.Value.OfType<StructPropertyData>().First();
+                var sec = (StructPropertyData)template.Clone();
+                if (Named(sec.Value, "LootEntries") is not ArrayPropertyData es) continue;
+                if (Named(sec.Value, "ChancePercent") is DoublePropertyData dc)
+                    dc.Value = 100;
+                else if (Named(sec.Value, "ChancePercent") is FloatPropertyData fc)
+                    fc.Value = 100f;
+                es.Value = new PropertyData[] { MakeChestEntry(asset, dummyEntry, id) };
+                var list = row.Sections.Value.Cast<PropertyData>().ToList();
+                list.Add(sec);
+                row.Sections.Value = list.ToArray();
+                placement.Placed.Add(id);
+                filled++;
+                sectionFilled++;
+                done = true;
+                break;
+            }
+            if (!done) unresolved++;
+        }
+
+        if (filled > 0 || unresolved > 0)
+            Console.WriteLine(
+                $"[coverage] placed uncovered gear in chests: total={filled} " +
+                $"(chroma={chromaFilled}, lumina={luminaFilled}, new-section={sectionFilled}), " +
+                $"unresolved={unresolved}");
+        if (unresolved > 0)
+            Console.Error.WriteLine(
+                $"[coverage] WARNING: {unresolved} tiered weapon/picto id(s) had no eligible chest slot");
+        return filled;
     }
 
     /// <summary>
@@ -2374,22 +2834,23 @@ public static class RandomizerKit
         return neu;
     }
 
-    private static StructPropertyData MakeChestEntry(UAsset asset, StructPropertyData dummy, string itemId)
+    private static StructPropertyData MakeChestEntry(UAsset asset, StructPropertyData dummy, string itemId,
+        int quantity = 1, int weight = 1)
     {
-        // Chests use the same identity vanilla loot does. Ranked weapons go in
-        // by family name (see PictosMagnitudeKit.LootReferenceFor). The _Shop
-        // aliases exist for merchant rows only: a suffixed row in a chest does
-        // not resolve through the family lookup, so it renders "?" and never
-        // lands in inventory.
-        itemId = PictosMagnitudeKit.LootReferenceFor(itemId);
+        // Chests must reference a row id that resolves through the item ->
+        // weapon-definition -> icon chain. Family weapons (Reach*/Siren*/VD_*)
+        // use their complete alias rows, the same ones shops stock; the
+        // original rows carry mismatched family-level identities and their bare
+        // family names have no row at all.
+        itemId = WeaponFamilyIdentityKit.FieldLootId(itemId);
         asset.AddNameReference(FString.FromString(itemId));
         var ent = (StructPropertyData)dummy.Clone();
         if (Named(ent.Value, "ItemID") is NamePropertyData nm)
             nm.Value = new FName(asset, itemId);
         if (Named(ent.Value, "Quantity") is IntPropertyData q)
-            q.Value = 1;
+            q.Value = quantity;
         if (Named(ent.Value, "Weight") is IntPropertyData w)
-            w.Value = 1;
+            w.Value = weight;
         return ent;
     }
 
@@ -3066,12 +3527,10 @@ public static class RandomizerKit
     private static StructPropertyData MakeDrop(UAsset asset, StructPropertyData dummy,
         string itemId, int qty, double chance)
     {
-        // Ranked weapons (Reach*/Siren*_1/2) must be referenced by their bare
-        // family name, as vanilla loot does; the suffixed row id renders "?"
-        // and never grants (see PictosMagnitudeKit.LootReferenceFor). VD DLC
-        // rows are rank-specific in vanilla loot and pass through unchanged.
-        // The _Shop aliases belong to merchant rows only.
-        itemId = PictosMagnitudeKit.LootReferenceFor(itemId);
+        // Field drops (Nevrons, bosses, etc.) use the same resolvable identity
+        // as chests and shops: family weapons map to their complete alias row
+        // so item, hardcoded name, weapon definition and icon all agree.
+        itemId = WeaponFamilyIdentityKit.FieldLootId(itemId);
         asset.AddNameReference(FString.FromString(itemId));
         var drop = (StructPropertyData)dummy.Clone();
         var item = Named(drop.Value, "Item") as StructPropertyData;
@@ -3241,6 +3700,9 @@ public static class RandomizerKit
     private static int RandomizeMonsterStats(string path, LootCatalog catalog, Random rng, Settings s)
     {
         var ed = new DataTableEditor(path);
+        var attackCurveRate = ClampBossCurveRate(s.BossAttackCurveRate);
+        var speedCurveRate = ClampBossCurveRate(s.BossSpeedCurveRate);
+        var defenseCurveRate = ClampBossCurveRate(s.BossDefenseCurveRate);
         int changed = 0;
         foreach (var row in ed.Table.Table.Data)
         {
@@ -3270,12 +3732,16 @@ public static class RandomizerKit
             // archetype: a null archetype resolves to the Regular table, which
             // silently mistargets every absolute pin by an order of magnitude
             // (a T4 clone pinned 5526.92 HP scaling instead of 425.15).
-            var statArch = enemy?.Archetype;
-            if (statArch is null
+            var catalogArch = enemy?.Archetype;
+            if (catalogArch is null
                 && id.StartsWith(WorldMapVariantKit.VariantPrefix, StringComparison.Ordinal)
                 && catalog.Enemies.TryGetValue(
                     id.Substring(WorldMapVariantKit.VariantPrefix.Length), out var donorEnemy))
-                statArch = donorEnemy.Archetype;
+                catalogArch = donorEnemy.Archetype;
+            // Use the runtime resolver (HardOnly_Boss -> Boss_Hard,
+            // HardOnly_OPBoss -> OPBoss_Hard) so curve pins divide by the same
+            // archetype base the game reads (see EnemyEffectiveStats).
+            var statArch = EnemyEffectiveStats.RuntimeArchetype(ed, row, catalogArch);
             // Real boss rows only for the T1-T3 attack-band uplift. The raw
             // IsBoss flag is also set on tutorials, Petanks and quest mobs.
             // Keep low-level story bosses (Eveque L3, Goblu L8) in scope, but
@@ -3302,7 +3768,8 @@ public static class RandomizerKit
             double curveHp = 0, curveAtk = 0, curveSpd = 0, curveDef = 0;
             bool curve = isBoss && tier >= 4
                 && TryCurveTarget(id, enemy, tableLevel, catalog, aShare, sShare, dShare,
-                    s.ExtremeBossDefense,
+                    tier, s.ExtremeBossDefense, attackCurveRate, speedCurveRate,
+                    defenseCurveRate,
                     out curveHp, out curveAtk, out curveSpd, out curveDef);
             // Flying curve rows dodge most base attacks, so a full curve pool
             // lasts far longer than its number suggests: stage a third of the
@@ -3329,7 +3796,7 @@ public static class RandomizerKit
             if (StoryAbsoluteHp.TryGetValue(id, out var targetHp) && targetHp > 0)
             {
                 var encounterLevel = LootCatalog.EncounterLevelForEnemy(id, tableLevel);
-                var archetypeHp = EnemyEffectiveStats.ArchetypeHp(enemy?.Archetype, encounterLevel);
+                var archetypeHp = EnemyEffectiveStats.ArchetypeHp(statArch, encounterLevel);
                 var curHp = scaling.Value
                     .Where(f => DataTableEditor.CleanName(f.Name) == "HP")
                     .Select(ReadNumber).FirstOrDefault();
@@ -3389,7 +3856,7 @@ public static class RandomizerKit
                 else if (BossXpChromaOverride.TryGetValue(id, out var xcfactor)
                     && name is "Experience" or "Chroma")
                 {
-                    // Story duel payout: flat vanilla multiplier, no formula.
+                    // Row-specific flat vanilla multiplier, no formula.
                     factor = xcfactor;
                 }
                 else if (isBoss && name is "Experience" or "Chroma")
@@ -3458,11 +3925,13 @@ public static class RandomizerKit
                     if (isRealBoss && tier <= 3 && isAttack && factor > 1)
                         factor = 1 + (factor - 1) * 2;
                 }
-                // Dedicated boss Speed multiplier (every tier, every boss): x2 on
-                // top of the band/flat factor the row rolled, so bosses act about
-                // twice as often. Regular enemies are untouched and this consumes
-                // no RNG draws, so the seed stream stays identical.
-                if (isBoss && name == "Speed")
+                // Dedicated boss Speed multiplier (T1–T3 non-curve bosses): x2
+                // on top of the band/flat factor the row rolled, so bosses act
+                // about twice as often. T4–T5 curve rows use the dedicated
+                // BossSpeedCurveRate instead (absolute curve target below).
+                // Regular enemies are untouched and this consumes no RNG draws,
+                // so the seed stream stays identical.
+                if (isBoss && name == "Speed" && !curve)
                     factor *= s.BossSpeed;
                 // Per-row extra multiplier (e.g. the Sirene boss +11%): applies
                 // to combat stats only — HP/Experience/Chroma have their own
@@ -3546,7 +4015,19 @@ public static class RandomizerKit
                         else
                         {
                             var archVal = EnemyEffectiveStats.ArchetypeStat(statArch, lvl, name);
-                            if (archVal > 0 && cur > 0) factor = curveTarget / archVal / cur;
+                            if (archVal > 0)
+                            {
+                                if (cur > 0)
+                                    factor = curveTarget / archVal / cur;
+                                else
+                                {
+                                    // A zero vanilla scaling cannot be lifted
+                                    // by multiplication (e.g. Duolliste_P2
+                                    // Speed 0.0): write the absolute scaling.
+                                    SetNumber(field, curveTarget / archVal);
+                                    continue;
+                                }
+                            }
                         }
                     }
                 }
@@ -3559,6 +4040,7 @@ public static class RandomizerKit
                 // LU_EchassierAlpha would otherwise pay XP/Chroma at a fraction
                 // of their HP factor).
                 if (storyHp <= 0
+                    && !BossXpChromaOverride.ContainsKey(id)
                     && (curve || AbsoluteStatPins.ContainsKey(id))
                     && name is "Experience" or "Chroma")
                 {
@@ -3601,14 +4083,24 @@ public static class RandomizerKit
         _ => 0,
     };
 
-    private static bool IsBossRow(StructPropertyData row, LootCatalog.EnemyInfo? enemy)
+    /// <summary>
+    /// Shared boss/regular classification for the stat pass and the late
+    /// regular-enemy buff: table IsBoss flag, WhiteNevronBoss rows, or a
+    /// Boss/Alpha/SuperBoss archetype. Using one helper prevents curve rows
+    /// from being double-buffed as regulars.
+    /// </summary>
+    public static bool IsBossForStats(string id, LootCatalog.EnemyInfo? enemy, bool tableIsBoss)
     {
-        if (Named(row.Value, "IsBoss") is BoolPropertyData b && b.Value)
-            return true;
-        var id = DataTableEditor.CleanName(row.Name);
+        if (tableIsBoss) return true;
         if (WhiteNevronBoss.Contains(id)) return true;
         var arch = enemy?.Archetype ?? "";
         return BossArchetypes.Contains(arch);
+    }
+
+    private static bool IsBossRow(StructPropertyData row, LootCatalog.EnemyInfo? enemy)
+    {
+        var tableBoss = Named(row.Value, "IsBoss") is BoolPropertyData b && b.Value;
+        return IsBossForStats(DataTableEditor.CleanName(row.Name), enemy, tableBoss);
     }
 
     private static void ScaleNumber(PropertyData field, double factor)
@@ -4078,6 +4570,144 @@ public static class RandomizerKit
 
     private static PropertyData? Named(IList<PropertyData> data, string name) =>
         data.FirstOrDefault(p => DataTableEditor.CleanName(p.Name) == name);
+
+    /// <summary>
+    /// Sea chests live on the world map, where
+    /// <c>FL_EnemyScalingHelpers.GetEncounterLevelFromMap</c> returns 0 for the
+    /// world-map level type. <c>BP_Chest_Regular.ComputeChestLootContext</c>
+    /// feeds that 0 into <c>GetItemLevelFromLootContext</c>, clamping the rolled
+    /// item level to 1. Point only the sea-chest blueprint CDO's
+    /// <c>OverrideLootParameters</c> at a T4 encounter-level row so the 12
+    /// underwater chests roll at item level 24; every other chest blueprint
+    /// stays on vanilla level resolution.
+    /// </summary>
+    public static int ApplySeaChestLootLevel(string modDir)
+    {
+        var (src, parentPaths) = EnsureSeaChestSources();
+        var staged = CopyPairIntoMod(src, modDir);
+        var map = DataTableEditor.Mappings
+            ?? throw new InvalidOperationException("UAsset mappings unavailable");
+        // UAssetAPI resolves unversioned property indices by walking the
+        // BlueprintGeneratedClass super chain. Load the parent blueprints first
+        // so their class schemas are registered in the shared mappings before
+        // parsing/rewriting the sea-chest child CDO.
+        var parentAssets = parentPaths
+            .Select(p => new UAsset(p, EngineVersion.VER_UE5_4, map))
+            .ToList();
+        _ = parentAssets; // keep schemas alive for the duration of the write
+
+        var asset = new UAsset(staged, EngineVersion.VER_UE5_4, map);
+        var cdo = asset.Exports.OfType<NormalExport>()
+            .FirstOrDefault(e => e.ObjectName.ToString().StartsWith("Default__", StringComparison.Ordinal))
+            ?? throw new InvalidDataException(SeaChestBlueprint + " has no class default object");
+        var rowName = FName.FromString(asset, SeaChestLootParameterRow);
+        var prop = cdo.Data
+            .FirstOrDefault(p => DataTableEditor.CleanName(p.Name) == "OverrideLootParameters")
+            as StructPropertyData;
+        if (prop is null)
+        {
+            var setup = cdo.Data
+                .FirstOrDefault(p => DataTableEditor.CleanName(p.Name) == "ChestSetupHandle")
+                as StructPropertyData
+                ?? throw new InvalidDataException(
+                    SeaChestBlueprint + " CDO has no ChestSetupHandle to infer DataTableRowHandle");
+            prop = new StructPropertyData(FName.FromString(asset, "OverrideLootParameters"))
+            {
+                StructType = setup.StructType,
+                Value = new List<PropertyData>
+                {
+                    new NamePropertyData(FName.FromString(asset, "RowName"))
+                    {
+                        Value = rowName,
+                    },
+                },
+            };
+            cdo.Data.Add(prop);
+        }
+        else
+        {
+            var current = prop.Value
+                .FirstOrDefault(v => DataTableEditor.CleanName(v.Name) == "RowName")
+                as NamePropertyData;
+            if (current is null)
+            {
+                prop.Value.Add(new NamePropertyData(FName.FromString(asset, "RowName"))
+                {
+                    Value = rowName,
+                });
+            }
+            else
+            {
+                current.Value = rowName;
+            }
+        }
+
+        asset.Write(staged);
+
+        // Fail the build rather than ship a pack whose sea chests still roll
+        // level-1 loot if the unversioned CDO round-trip ever regresses.
+        if (!IsSeaChestLootLevelConfigured(modDir, map))
+            throw new InvalidDataException(
+                SeaChestBlueprint + " OverrideLootParameters verification failed");
+        return 1;
+    }
+
+    private static (string Child, string[] Parents) EnsureSeaChestSources()
+    {
+        var child = FileCopy.FindTablesAsset(SeaChestBlueprint + ".uasset");
+        if (child is null)
+        {
+            EnsureExtracted(SeaChestBlueprint);
+            child = FileCopy.FindTablesAsset(SeaChestBlueprint + ".uasset")
+                ?? throw new FileNotFoundException(SeaChestBlueprint + ".uasset");
+        }
+        var parents = new List<string>();
+        foreach (var name in new[] { "BP_Chest_Regular", "BP_Chest_Regular_Worldmap" })
+        {
+            var path = FileCopy.FindTablesAsset(name + ".uasset");
+            if (path is null)
+            {
+                EnsureExtracted(name);
+                path = FileCopy.FindTablesAsset(name + ".uasset")
+                    ?? throw new FileNotFoundException(name + ".uasset");
+            }
+            parents.Add(path);
+        }
+        return (child, parents.ToArray());
+    }
+
+    /// <summary>
+    /// True when the staged sea-chest blueprint CDO carries the T4
+    /// <c>OverrideLootParameters</c> row. Used by the build verifier and
+    /// <c>rando-smoke</c>.
+    /// </summary>
+    public static bool IsSeaChestLootLevelConfigured(string modDir)
+    {
+        var map = DataTableEditor.Mappings;
+        return map is not null && IsSeaChestLootLevelConfigured(modDir, map);
+    }
+
+    private static bool IsSeaChestLootLevelConfigured(string modDir, Usmap map)
+    {
+        var staged = FindAsset(modDir, SeaChestBlueprint + ".uasset");
+        if (staged is null) return false;
+        var parentPaths = new[] { "BP_Chest_Regular", "BP_Chest_Regular_Worldmap" }
+            .Select(n => FileCopy.FindTablesAsset(n + ".uasset"))
+            .ToArray();
+        if (parentPaths.Any(p => p is null)) return false;
+        foreach (var p in parentPaths)
+            _ = new UAsset(p!, EngineVersion.VER_UE5_4, map);
+        var asset = new UAsset(staged, EngineVersion.VER_UE5_4, map);
+        var cdo = asset.Exports.OfType<NormalExport>()
+            .FirstOrDefault(e => e.ObjectName.ToString().StartsWith("Default__", StringComparison.Ordinal));
+        var prop = cdo?.Data
+            .FirstOrDefault(p => DataTableEditor.CleanName(p.Name) == "OverrideLootParameters")
+            as StructPropertyData;
+        var row = prop?.Value
+            .FirstOrDefault(v => DataTableEditor.CleanName(v.Name) == "RowName")
+            as NamePropertyData;
+        return string.Equals(row?.Value?.ToString(), SeaChestLootParameterRow, StringComparison.Ordinal);
+    }
 
     /// <summary>
     /// Act 3 Lumiere is the endgame final area: loot must roll at the vanilla

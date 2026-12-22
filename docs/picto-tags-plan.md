@@ -110,7 +110,7 @@ first; the live source of truth is `PictoTagCatalog.Rules`.
 | `LuckyAim2/3` | — | `FreeAim, AP` | Chance to gain AP on a Free Aim shot |
 | `Infinite` | — | `Defense` | Sets max Health (no Health tag; Defense is the closest existing one) |
 | `RuptureShot` | — | `FreeAim, StatusEffects, Debuff` | Free Aim applies Inverted (a debuff) |
-| `AutoBerserk`, `AutoBlight` | — | `Buff, StatusEffects` | Battle-start status; same shape as Auto Rush/Shell/Powerful |
+| `AutoBerserk`, `AutoBlight`, `AutoDizzy`, `AutoExhaust` | — | `Buff, StatusEffects` | Battle-start status; same shape as Auto Rush/Shell/Powerful |
 | `StainPictos_*` (currently removed from the pack) | — | `Damage, StatusEffects` (or new `Stains` tag if added) | Battle-start elemental stains; add when/if the kit is re-enabled |
 
 ### 3.2 Empty rows — modified vanilla / revived cut content
