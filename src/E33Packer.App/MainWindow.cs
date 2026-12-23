@@ -1616,7 +1616,9 @@ public sealed partial class MainWindow : Window
         p.QoL.BulkUpgradeLevels = Math.Clamp(p.QoL.BulkUpgradeLevels, 1,
             WeaponBulkUpgradeKit.BulkLevels);
         p.QoL.SkipTutorials = true;
-        p.QoL.LightStainWildcard = false;
+        // LightStainWildcard is user-selectable from Quality of Life; only the
+        // standard Expedition preset is repaired to strict above. Custom
+        // profiles keep the user's choice.
         p.PartyFormation = p.GetPartyFormationKind() == PartyFiveKit.FormationKind.CShape
             ? "CShape" : "TwoRow";
         p.Language = ModLocalization.Find(p.Language)?.Code ?? "en";

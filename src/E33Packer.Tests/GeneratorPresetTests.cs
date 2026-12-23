@@ -650,9 +650,9 @@ public sealed class GeneratorOptionMappingTests
     [TestMethod]
     public void PackName_MatchesShippedV13Containers()
     {
-        Assert.AreEqual("_v1.5.0_HOTFIX", GeneratorInfo.PackRevision);
-        Assert.AreEqual("ExpeditionInfinity_123456_v1.5.0_HOTFIX_P", GeneratorInfo.PackName(123456));
-        Assert.AreEqual("ExpeditionInfinity_7539815_v1.5.0_HOTFIX_P", GeneratorInfo.PackName(7539815));
+        Assert.AreEqual("_v1.5.1", GeneratorInfo.PackRevision);
+        Assert.AreEqual("ExpeditionInfinity_123456_v1.5.1_P", GeneratorInfo.PackName(123456));
+        Assert.AreEqual("ExpeditionInfinity_7539815_v1.5.1_P", GeneratorInfo.PackName(7539815));
     }
 
     [TestMethod]
@@ -753,11 +753,27 @@ public sealed class GeneratorOptionMappingTests
             PictoPopupCap = 999,
         };
 
-        Assert.IsFalse(qol.ToSkillOverhaul().LightStainWildcard);
+        Assert.IsTrue(qol.ToSkillOverhaul().LightStainWildcard);
         var bulk = qol.ToWeaponBulkUpgrade();
         Assert.IsFalse(bulk.Enabled);
         Assert.AreEqual(WeaponBulkUpgradeKit.BulkLevels, bulk.Levels);
         Assert.IsFalse(bulk.TapPlusOne);
+    }
+
+    [TestMethod]
+    public void LightStainWildcard_IsUserSelectableForCustomButPresetsDefaultStrict()
+    {
+        var custom = GeneratorPresets.Create(GeneratorPresets.Custom, 123);
+        custom.QoL.LightStainWildcard = true;
+        var normalized = MainWindow.NormalizeProfile(custom);
+        Assert.IsTrue(normalized.QoL.LightStainWildcard);
+        Assert.IsTrue(normalized.QoL.ToSkillOverhaul().LightStainWildcard);
+
+        foreach (var name in GeneratorPresets.Names)
+        {
+            if (name == GeneratorPresets.Custom) continue;
+            Assert.IsFalse(GeneratorPresets.Create(name, 123).QoL.LightStainWildcard, name);
+        }
     }
 
     [TestMethod]

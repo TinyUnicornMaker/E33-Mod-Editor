@@ -179,8 +179,9 @@ public sealed class QoLOptions
     /// <summary>When off the vanilla unlimited battle-proc stack is used.</summary>
     public bool LimitBattleProcCards { get; set; } = true;
     public int PictoPopupCap { get; set; } = PictoPopupCapKit.DefaultCap;
-    /// <summary>Vanilla light-stain substitution is off in the standard 1.3
-    /// preset; Easy Mode can opt back in from the Quality of Life tab.</summary>
+    /// <summary>Restore vanilla Light-stain substitution for eligible Lune
+    /// moves. Off in the shipped presets; can be toggled from Quality of Life
+    /// (which marks the profile Custom).</summary>
     public bool LightStainWildcard { get; set; }
     public bool SkipTutorials { get; set; } = true;
     public bool BulkUpgradeEnabled { get; set; } = true;
@@ -193,9 +194,10 @@ public sealed class QoLOptions
 
     public SkillOverhaulKit.Settings ToSkillOverhaul()
     {
-        var s = new SkillOverhaulKit.Settings();
-        // Substitution is not exposed by the generator; keep the core strict.
-        s.LightStainWildcard = false;
+        var s = new SkillOverhaulKit.Settings
+        {
+            LightStainWildcard = LightStainWildcard,
+        };
         return s;
     }
 

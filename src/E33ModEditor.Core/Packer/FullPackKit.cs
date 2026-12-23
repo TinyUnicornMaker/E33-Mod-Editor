@@ -313,7 +313,7 @@ public static class FullPackKit
             log("Lune overhaul…");
             total += MayhemFixKit.Apply(modDir);
             total += LuneSkillsKit.Apply(modDir, overhaul.LightStainWildcard);
-            total += LuneApocalypseKit.Apply(modDir, overhaul.LightStainWildcard);
+            total += LuneApocalypseKit.Apply(modDir);
         }
         else
         {

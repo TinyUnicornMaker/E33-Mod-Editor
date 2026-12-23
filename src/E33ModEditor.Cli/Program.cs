@@ -4597,6 +4597,7 @@ static int CmdLuneHealSmoke(string[] args)
     if (Directory.Exists(wildDir)) Directory.Delete(wildDir, true);
     Directory.CreateDirectory(wildDir);
     LuneSkillsKit.Apply(wildDir, lightStainWildcard: true);
+    LuneApocalypseKit.Apply(wildDir);
     string? FindIn(string root, string fileName) =>
         Directory.EnumerateFiles(root, fileName, SearchOption.AllDirectories).FirstOrDefault();
     Check(FindIn(wildDir, "BP_StainHolderComponent.uasset") is null,
@@ -4607,6 +4608,39 @@ static int CmdLuneHealSmoke(string[] args)
     var wildCataclysm = FindIn(wildDir, "BP_Battle_SkillScript_ElementalCataclysm.uasset");
     Check(wildCataclysm is not null && ByteSevens(wildCataclysm, "ValidateSkillAvailability") == 0,
         "wildcard ON: Cataclysm still requires the exact four elements");
+
+    // Ultima Noir is hard Dark-only in both modes: the Light substitution
+    // toggle must not swap it to the native shared-holder consume.
+    (int Total, int Dark, int Light) NoirConsumes(string bpPath)
+    {
+        var bp = Open(bpPath);
+        var fn = bp.Exports.OfType<FunctionExport>()
+            .FirstOrDefault(f => f.ObjectName.ToString() == "OnActionEffect")
+            ?? throw new InvalidDataException("no OnActionEffect in " + bpPath);
+        int total = 0, dark = 0, light = 0;
+        byte darkOrd = (byte)StainsMechanicKit.Ordinal("Dark");
+        byte lightOrd = (byte)StainsMechanicKit.Ordinal("Light");
+        foreach (var s in fn.ScriptBytecode!)
+            MayhemFixKit.Walk(new[] { s }, e =>
+            {
+                if (e is UAssetAPI.Kismet.Bytecode.Expressions.EX_Context ctx
+                    && ctx.ContextExpression is UAssetAPI.Kismet.Bytecode.Expressions.EX_VirtualFunction vf
+                    && vf.VirtualFunctionName.ToString() == "ConsumeStainByType"
+                    && vf.Parameters.Length >= 1
+                    && vf.Parameters[0] is UAssetAPI.Kismet.Bytecode.Expressions.EX_ByteConst bc)
+                {
+                    total++;
+                    if (bc.Value == darkOrd) dark++;
+                    else if (bc.Value == lightOrd) light++;
+                }
+            });
+        return (total, dark, light);
+    }
+    var strictNoir = FindStaged("BP_Battle_SkillScript_UltimaNoir.uasset");
+    Check(NoirConsumes(strictNoir) == (4, 4, 0), "strict mode: Ultima Noir consumes 4 Dark");
+    var wildNoir = FindIn(wildDir, "BP_Battle_SkillScript_UltimaNoir.uasset");
+    Check(wildNoir is not null && NoirConsumes(wildNoir) == (4, 4, 0),
+        "wildcard ON: Ultima Noir still consumes 4 Dark (no Light substitution)");
 
     // A reused mod tree can still hold the strict holder from an earlier pack;
     // toggling wildcard on must delete it so vanilla substitution returns.

@@ -5,6 +5,21 @@ update. Each entry links to the detailed change document where one exists.
 Version tags in this repository begin at `v1.3.3`; the pre-tag history is noted
 at the bottom.
 
+## 1.5.1 — 2026-12-23 — Lune Light-stain substitution toggle
+
+**Detail:** [updates-1.5.1.md](updates-1.5.1.md) ·
+[release notes](release-notes-1.5.1.md)
+
+- Program-only release for Windows x64 and Linux x64; no seed-pack bundle.
+- Adds **Quality of Life → Light stains → Restore Light-stain substitution for
+  Lune**. Off by default in shipped presets; toggling marks the profile Custom
+  and is saved in generator profiles.
+- On restores vanilla Light-stain substitution for eligible Lune moves.
+  Elemental Genesis, Elemental Cataclysm and Mayhem stay strict.
+- Ultima Noir always requires and consumes 4 hard Dark stains; the toggle never
+  switches it to Light substitution.
+- Application version **1.5.1**; generated pack revision `_v1.5.1_P`.
+
 ## 1.5.0 — 2026-12-18 — Simon boss fix, T4/T5 boss speed curve and curve controls
 
 **Detail:** [updates-1.5.0.md](updates-1.5.0.md)

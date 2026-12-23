@@ -26,7 +26,7 @@ public sealed partial class MainWindow
         var r = _profile.Randomizer;
         return Stack(
             Head(T("Encounters")),
-            Note(T("Random Nevron encounters are included in every 1.5.0 seed. Eligible fights re-roll from 16 possible tier-capped rosters on each battle start; bosses, alphas and scripted fights stay vanilla.")),
+            Note(T("Random Nevron encounters are included in every 1.5.1 seed. Eligible fights re-roll from 16 possible tier-capped rosters on each battle start; bosses, alphas and scripted fights stay vanilla.")),
             Toggle(T("Random encounters"), r.RandomBattles, v => r.RandomBattles = v,
                 T("Re-rolls eligible Nevron encounters on every battle start. Turn off only in a custom profile.")));
     }

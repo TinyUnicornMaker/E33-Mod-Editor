@@ -15,6 +15,7 @@ public sealed partial class MainWindow
             Card(BuildPartyFormationCard()),
             Card(BuildPictoQolCard()),
             Card(BuildBattleProcCard()),
+            Card(BuildLightStainCard()),
             Card(BuildTargetGlowCard()),
             Card(BuildWeaponQolCard()),
             Card(BuildBuildQolCard()));
@@ -62,6 +63,17 @@ public sealed partial class MainWindow
             Head(T("Battle proc cards")),
             limit,
             capRow);
+    }
+
+    private Control BuildLightStainCard()
+    {
+        var q = _profile.QoL;
+        return Stack(
+            Head(T("Light stains")),
+            Toggle(T("Restore Light-stain substitution for Lune"), q.LightStainWildcard,
+                v => q.LightStainWildcard = v,
+                T("A held Light stain can cover another missing element. Elemental Genesis, Cataclysm and Mayhem stay strict.")),
+            Note(T("Only this substitution changes. Ultima Noir still requires 4 Dark stains; no other move or value changes.")));
     }
 
     private Control BuildTargetGlowCard()

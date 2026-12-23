@@ -155,15 +155,15 @@ public static class LuneApocalypseKit
             DaNameId: "IceGust"),
     };
 
-    public static int Apply(string modDir, bool lightStainWildcard = false)
+    public static int Apply(string modDir)
     {
         int total = 0;
         foreach (var m in Moves)
-            total += Create(modDir, m, lightStainWildcard);
+            total += Create(modDir, m);
         return total;
     }
 
-    private static int Create(string modDir, NewMove m, bool lightStainWildcard)
+    private static int Create(string modDir, NewMove m)
     {
         var map = DataTableEditor.Mappings;
         UAsset Open(string p) => map != null
@@ -330,7 +330,7 @@ public static class LuneApocalypseKit
         }
         if (m.NoirDamage)
         {
-            PatchNoir(bp, m, lightStainWildcard);
+            PatchNoir(bp, m);
             // PortAvailabilityGate(bp, "Dark", 4); // disabled: export-splice corrupts BP
             // Sequence clone (SEQ_SkillLune_UltimaNoir) DISABLED: packing a written LevelSequence
             // crashes the game on battle load (the possessable/hit-sound raw exports don't survive
@@ -811,7 +811,7 @@ public static class LuneApocalypseKit
     /// byte from Ice(3) to Dark(6), replace the native consume with 4×
     /// ConsumeStainByType(Dark) (the native path does not reliably eat Dark), drop the
     /// donor's Ice Slow, and apply 10 Blight to the caster in the Slow statement's slot.</summary>
-    private static void PatchNoir(UAsset bp, NewMove m, bool lightStainWildcard)
+    private static void PatchNoir(UAsset bp, NewMove m)
     {
         var fn = LuneSkillsKit.OnActionEffect(bp);
         if (fn?.ScriptBytecode is null) return;
@@ -825,54 +825,47 @@ public static class LuneApocalypseKit
                         { pb.Value = (byte)StainsMechanicKit.Ordinal("Dark"); n++; }
             });
 
-        // With Light-stain substitution enabled, keep the native consume so the
-        // shared holder can spend exact Dark first and Light for the remainder.
-        // With substitution off, replace it with four hard Dark consumes because
-        // the native path does not reliably eat Dark in that mode.
-        if (lightStainWildcard)
+        // Ultima Noir always requires and consumes 4 hard Dark stains; the
+        // Lune Light-stain substitution toggle must not change it. Replace the
+        // native consume with 4x ConsumeStainByType(Dark) because the native
+        // path does not reliably eat Dark in strict mode.
+        var stmts = fn.ScriptBytecode.ToList();
+        int consumeIdx = -1;
+        EX_LocalVariable? holder = null;
+        for (int i = 0; i < stmts.Count; i++)
         {
-            Console.WriteLine("[UltimaNoir] Light-stain substitution ON: using native 4-Dark consume");
+            EX_VirtualFunction? tc = null;
+            EX_LocalVariable? h = null;
+            MayhemFixKit.Walk(new[] { stmts[i] }, e =>
+            {
+                if (e is EX_VirtualFunction vf && vf.VirtualFunctionName.ToString() == "TryConsumeOverchargeStainsFromSkill" && tc is null) tc = vf;
+                if (e is EX_LocalVariable lv && h is null)
+                {
+                    var nm = PtrName(lv.Variable);
+                    if (nm.StartsWith("CallFunc_GetComponentByClass_ReturnValue", StringComparison.Ordinal)) h = lv;
+                }
+            });
+            if (tc is not null) { consumeIdx = i; holder = h; break; }
+        }
+        if (consumeIdx >= 0 && holder is not null)
+        {
+            var eats = new List<KismetExpression>();
+            for (int i = 0; i < 4; i++)
+                eats.Add(ConsumeOnHolder(bp, holder, "Dark", 1));
+            uint eatOffset = 0;
+            for (int i = 0; i < consumeIdx; i++) eatOffset += (uint)stmts[i].GetSize(bp);
+            long delta = eats.Sum(e => (long)e.GetSize(bp)) - stmts[consumeIdx].GetSize(bp);
+            if (delta > 0) MayhemFixKit.ShiftAbsolute(bp, fn, eatOffset, (uint)delta, null);
+            else if (delta < 0) LuneSkillsKit.ShiftAbsoluteSigned(bp, fn, eatOffset, (uint)(-delta));
+            var list = fn.ScriptBytecode.ToList();
+            list.RemoveAt(consumeIdx);
+            list.InsertRange(consumeIdx, eats);
+            fn.ScriptBytecode = list.ToArray();
+            n++;
         }
         else
         {
-            var stmts = fn.ScriptBytecode.ToList();
-            int consumeIdx = -1;
-            EX_LocalVariable? holder = null;
-            for (int i = 0; i < stmts.Count; i++)
-            {
-                EX_VirtualFunction? tc = null;
-                EX_LocalVariable? h = null;
-                MayhemFixKit.Walk(new[] { stmts[i] }, e =>
-                {
-                    if (e is EX_VirtualFunction vf && vf.VirtualFunctionName.ToString() == "TryConsumeOverchargeStainsFromSkill" && tc is null) tc = vf;
-                    if (e is EX_LocalVariable lv && h is null)
-                    {
-                        var nm = PtrName(lv.Variable);
-                        if (nm.StartsWith("CallFunc_GetComponentByClass_ReturnValue", StringComparison.Ordinal)) h = lv;
-                    }
-                });
-                if (tc is not null) { consumeIdx = i; holder = h; break; }
-            }
-            if (consumeIdx >= 0 && holder is not null)
-            {
-                var eats = new List<KismetExpression>();
-                for (int i = 0; i < 4; i++)
-                    eats.Add(ConsumeOnHolder(bp, holder, "Dark", 1));
-                uint eatOffset = 0;
-                for (int i = 0; i < consumeIdx; i++) eatOffset += (uint)stmts[i].GetSize(bp);
-                long delta = eats.Sum(e => (long)e.GetSize(bp)) - stmts[consumeIdx].GetSize(bp);
-                if (delta > 0) MayhemFixKit.ShiftAbsolute(bp, fn, eatOffset, (uint)delta, null);
-                else if (delta < 0) LuneSkillsKit.ShiftAbsoluteSigned(bp, fn, eatOffset, (uint)(-delta));
-                var list = fn.ScriptBytecode.ToList();
-                list.RemoveAt(consumeIdx);
-                list.InsertRange(consumeIdx, eats);
-                fn.ScriptBytecode = list.ToArray();
-                n++;
-            }
-            else
-            {
-                Console.WriteLine("[UltimaNoir] dark consume not found; keeping native consume (map = 4 Dark)");
-            }
+            Console.WriteLine("[UltimaNoir] dark consume not found; keeping native consume (map = 4 Dark)");
         }
 
         // Drop the donor's Ice Slow and, in that statement's slot, apply 10 Blight to

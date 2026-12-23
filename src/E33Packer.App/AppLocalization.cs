@@ -245,8 +245,8 @@ internal static class AppLocalization
                 ["Re-roll encounters"] = "Relancer les rencontres",
                 ["Encounters"] =
                     "Rencontres",
-                ["Random Nevron encounters are included in every 1.5.0 seed. Eligible fights re-roll from 16 possible tier-capped rosters on each battle start; bosses, alphas and scripted fights stay vanilla."] =
-                    "Les rencontres aléatoires avec les Nevrons sont incluses dans chaque graine 1.5.0. Les combats éligibles tirent au sort parmi 16 compositions possibles plafonnées par palier à chaque début de combat ; les boss, alphas et combats scénarisés restent d'origine.",
+                ["Random Nevron encounters are included in every 1.5.1 seed. Eligible fights re-roll from 16 possible tier-capped rosters on each battle start; bosses, alphas and scripted fights stay vanilla."] =
+                    "Les rencontres aléatoires avec les Nevrons sont incluses dans chaque graine 1.5.1. Les combats éligibles tirent au sort parmi 16 compositions possibles plafonnées par palier à chaque début de combat ; les boss, alphas et combats scénarisés restent d'origine.",
                 ["Random encounters"] =
                     "Rencontres aléatoires",
                 ["Re-rolls eligible Nevron encounters on every battle start. Turn off only in a custom profile."] =
@@ -415,6 +415,8 @@ internal static class AppLocalization
                 ["Tutorial fights are replaced by their normal enemy versions."] =
                     "Les combats de tutoriel sont remplacés par leurs versions normales.",
                 ["Restore Light-stain substitution for Lune"] = "Restaurer la substitution de teinte Lumière pour Lune",
+                ["Only this substitution changes. Ultima Noir still requires 4 Dark stains; no other move or value changes."] =
+                    "Seule cette substitution change. Ultima Noir exige toujours 4 teintes Ténèbres ; aucune autre compétence ni valeur ne change.",
                 ["A held Light stain can cover another missing element. Elemental Genesis, Cataclysm and Mayhem stay strict."] =
                     "Une teinte Lumière tenue peut couvrir un autre élément manquant. Genèse, Cataclysme et Mayhem restent stricts.",
                 ["Weapon upgrades"] = "Améliorations d'armes",
@@ -788,8 +790,8 @@ internal static class AppLocalization
                 ["Re-roll encounters"] = "Losuj walki ponownie",
                 ["Encounters"] =
                     "Walki",
-                ["Random Nevron encounters are included in every 1.5.0 seed. Eligible fights re-roll from 16 possible tier-capped rosters on each battle start; bosses, alphas and scripted fights stay vanilla."] =
-                    "Losowe walki z Nevronami są uwzględnione w każdym ziarnie 1.5.0. Kwalifikujące się walki przy każdym rozpoczęciu losują jedną z 16 możliwych grup o rozmiarze ograniczonym poziomem; bossowie, alfy i walki fabularne pozostają bez zmian.",
+                ["Random Nevron encounters are included in every 1.5.1 seed. Eligible fights re-roll from 16 possible tier-capped rosters on each battle start; bosses, alphas and scripted fights stay vanilla."] =
+                    "Losowe walki z Nevronami są uwzględnione w każdym ziarnie 1.5.1. Kwalifikujące się walki przy każdym rozpoczęciu losują jedną z 16 możliwych grup o rozmiarze ograniczonym poziomem; bossowie, alfy i walki fabularne pozostają bez zmian.",
                 ["Random encounters"] =
                     "Losowe walki",
                 ["Re-rolls eligible Nevron encounters on every battle start. Turn off only in a custom profile."] =
@@ -945,6 +947,8 @@ internal static class AppLocalization
                 ["Tutorial fights are replaced by their normal enemy versions."] =
                     "Walki samouczka są zastępowane normalnymi wersjami wrogów.",
                 ["Restore Light-stain substitution for Lune"] = "Przywróć zamianę barwnika Światła dla Lune",
+                ["Only this substitution changes. Ultima Noir still requires 4 Dark stains; no other move or value changes."] =
+                    "Zmienia się tylko ta zamiana. Ultima Noir nadal wymaga 4 barwników Ciemności; żadna inna umiejętność ani wartość się nie zmienia.",
                 ["A held Light stain can cover another missing element. Elemental Genesis, Cataclysm and Mayhem stay strict."] =
                     "Trzymany barwnik Światła może zastąpić inny brakujący żywioł. Geneza, Kataklizm i Mayhem pozostają ścisłe.",
                 ["Weapon upgrades"] = "Ulepszenia broni",
@@ -1334,8 +1338,8 @@ internal static class AppLocalization
                 ["Re-roll encounters"] = "Перебрасывать встречи",
                 ["Encounters"] =
                     "Встречи",
-                ["Random Nevron encounters are included in every 1.5.0 seed. Eligible fights re-roll from 16 possible tier-capped rosters on each battle start; bosses, alphas and scripted fights stay vanilla."] =
-                    "Случайные встречи с Невронами включены в каждое зерно 1.5.0. Подходящие бои при каждом начале заново выбирают один из 16 возможных составов с ограничением по уровню; боссы, альфы и сюжетные бои остаются без изменений.",
+                ["Random Nevron encounters are included in every 1.5.1 seed. Eligible fights re-roll from 16 possible tier-capped rosters on each battle start; bosses, alphas and scripted fights stay vanilla."] =
+                    "Случайные встречи с Невронами включены в каждое зерно 1.5.1. Подходящие бои при каждом начале заново выбирают один из 16 возможных составов с ограничением по уровню; боссы, альфы и сюжетные бои остаются без изменений.",
                 ["Random encounters"] =
                     "Случайные встречи",
                 ["Re-rolls eligible Nevron encounters on every battle start. Turn off only in a custom profile."] =
@@ -1491,6 +1495,8 @@ internal static class AppLocalization
                 ["Tutorial fights are replaced by their normal enemy versions."] =
                     "Обучающие бои заменяются обычными версиями врагов.",
                 ["Restore Light-stain substitution for Lune"] = "Вернуть замену оттенка Света для Люн",
+                ["Only this substitution changes. Ultima Noir still requires 4 Dark stains; no other move or value changes."] =
+                    "Меняется только эта замена. Ultima Noir по-прежнему требует 4 оттенка Тьмы; другие навыки и значения не меняются.",
                 ["A held Light stain can cover another missing element. Elemental Genesis, Cataclysm and Mayhem stay strict."] =
                     "Удерживаемый оттенок Света может заменить другой недостающий элемент. Генезис, Катаклизм и Mayhem остаются строгими.",
                 ["Weapon upgrades"] = "Улучшения оружия",
@@ -2052,8 +2058,8 @@ internal static class AppLocalization
                 ["Re-roll encounters"] = "Regenerar encuentros",
                 ["Encounters"] =
                     "Encuentros",
-                ["Random Nevron encounters are included in every 1.5.0 seed. Eligible fights re-roll from 16 possible tier-capped rosters on each battle start; bosses, alphas and scripted fights stay vanilla."] =
-                    "Los encuentros aleatorios con Nevrones se incluyen en cada semilla 1.5.0. Los combates elegibles vuelven a sortear una de 16 composiciones posibles limitadas por tramo al inicio de cada combate; los jefes, alfas y combates guionizados permanecen iguales.",
+                ["Random Nevron encounters are included in every 1.5.1 seed. Eligible fights re-roll from 16 possible tier-capped rosters on each battle start; bosses, alphas and scripted fights stay vanilla."] =
+                    "Los encuentros aleatorios con Nevrones se incluyen en cada semilla 1.5.1. Los combates elegibles vuelven a sortear una de 16 composiciones posibles limitadas por tramo al inicio de cada combate; los jefes, alfas y combates guionizados permanecen iguales.",
                 ["Random encounters"] =
                     "Encuentros aleatorios",
                 ["Re-rolls eligible Nevron encounters on every battle start. Turn off only in a custom profile."] =
@@ -2075,6 +2081,8 @@ internal static class AppLocalization
                 ["Reset regular boosts"] = "Restablecer las bonificaciones normales",
                 ["Reset to Expedition preset"] = "Restablecer al preajuste Expedition",
                 ["Restore Light-stain substitution for Lune"] = "Restaurar la sustitución del Borrón de luz para Lune",
+                ["Only this substitution changes. Ultima Noir still requires 4 Dark stains; no other move or value changes."] =
+                    "Solo cambia esta sustitución. Ultima Noir sigue exigiendo 4 Borrones de oscuridad; ninguna otra habilidad ni valor cambia.",
                 ["Restore seed + profile"] = "Restaurar semilla + perfil",
                 ["Restore the default Nevron stat bands."] = "Restaura las rangos de estadísticas de Nevrones por defecto.",
                 ["Restore the default boss boosts."] = "Restaura las bonificaciones por defecto de los jefes.",
@@ -2507,8 +2515,8 @@ internal static class AppLocalization
                 ["Re-roll encounters"] = "重新随机遭遇",
                 ["Encounters"] =
                     "遭遇",
-                ["Random Nevron encounters are included in every 1.5.0 seed. Eligible fights re-roll from 16 possible tier-capped rosters on each battle start; bosses, alphas and scripted fights stay vanilla."] =
-                    "每个 1.5.0 种子都包含随机经怪遭遇。符合条件的战斗每次开战时都会从 16 种受层级上限限制的阵容中重新抽取；首领、精英和剧情战斗保持原样。",
+                ["Random Nevron encounters are included in every 1.5.1 seed. Eligible fights re-roll from 16 possible tier-capped rosters on each battle start; bosses, alphas and scripted fights stay vanilla."] =
+                    "每个 1.5.1 种子都包含随机经怪遭遇。符合条件的战斗每次开战时都会从 16 种受层级上限限制的阵容中重新抽取；首领、精英和剧情战斗保持原样。",
                 ["Random encounters"] =
                     "随机遭遇",
                 ["Re-rolls eligible Nevron encounters on every battle start. Turn off only in a custom profile."] =
@@ -2530,6 +2538,8 @@ internal static class AppLocalization
                 ["Reset regular boosts"] = "重置普通加成",
                 ["Reset to Expedition preset"] = "重置为 Expedition 预设",
                 ["Restore Light-stain substitution for Lune"] = "恢复吕涅的光明异色替代",
+                ["Only this substitution changes. Ultima Noir still requires 4 Dark stains; no other move or value changes."] =
+                    "仅改变此项替代。Ultima Noir 仍需要 4 个黑暗异色；其他技能和数值均不变。",
                 ["Restore seed + profile"] = "恢复种子 + 配置文件",
                 ["Restore the default Nevron stat bands."] = "恢复默认的经怪属性区间。",
                 ["Restore the default boss boosts."] = "恢复默认的首领加成。",
