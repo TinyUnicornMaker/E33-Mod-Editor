@@ -9443,13 +9443,13 @@ static int CmdLocApply(string[] args)
         {
             if (i + 1 >= args.Length)
             {
-                Console.Error.WriteLine("--language needs a value (en, fr, pl, ru, es, zh-Hans)");
+                Console.Error.WriteLine("--language needs a value (en, fr, pl, ru, es, zh-Hans, zh-Hant)");
                 return 2;
             }
             var found = E33ModEditor.Core.Localization.ModLocalization.Find(args[++i]);
             if (found is null)
             {
-                Console.Error.WriteLine("unsupported language; use en, fr, pl, ru, es or zh-Hans");
+                Console.Error.WriteLine("unsupported language; use en, fr, pl, ru, es, zh-Hans or zh-Hant");
                 return 2;
             }
             language = found.Code;
@@ -9481,13 +9481,13 @@ static int CmdLocValidate(string[] args)
         {
             if (i + 1 >= args.Length)
             {
-                Console.Error.WriteLine("--language needs a value (en, fr, pl, ru, es, zh-Hans)");
+                Console.Error.WriteLine("--language needs a value (en, fr, pl, ru, es, zh-Hans, zh-Hant)");
                 return 2;
             }
             var found = E33ModEditor.Core.Localization.ModLocalization.Find(args[++i]);
             if (found is null)
             {
-                Console.Error.WriteLine("unsupported language; use en, fr, pl, ru, es or zh-Hans");
+                Console.Error.WriteLine("unsupported language; use en, fr, pl, ru, es, zh-Hans or zh-Hant");
                 return 2;
             }
             language = found.Code;
@@ -9536,13 +9536,13 @@ static int CmdRebuildMod(string[] args)
         {
             if (i + 1 >= args.Length)
             {
-                Console.Error.WriteLine("--language needs a value (en, fr, pl, ru, es, zh-Hans)");
+                Console.Error.WriteLine("--language needs a value (en, fr, pl, ru, es, zh-Hans, zh-Hant)");
                 return 2;
             }
             var requested = E33ModEditor.Core.Localization.ModLocalization.Find(args[++i]);
             if (requested is null)
             {
-                Console.Error.WriteLine("unsupported language; use en, fr, pl, ru, es or zh-Hans");
+                Console.Error.WriteLine("unsupported language; use en, fr, pl, ru, es, zh-Hans or zh-Hant");
                 return 2;
             }
             language = requested.Code;
@@ -12856,13 +12856,13 @@ static int CmdDumpImports(string[] args)
                                  wipes DIR (default work/mod_fp), applies + verifies all four
                                  restore sources, packs Export/NAME_P.{pak,utoc,ucas} and
                                  installs to ~mods (--no-install skips the copy).
-          rebuild-mod [--language en|fr|pl|ru|es|zh-Hans] [--revision SUFFIX] [--no-install]
+          rebuild-mod [--language en|fr|pl|ru|es|zh-Hans|zh-Hant] [--revision SUFFIX] [--no-install]
                                  full pack; the language bakes a translated
                                  Game.locres (en = no override, the default).
                                  --no-install exports without copying to ~mods.
           loc-languages                list pack languages and cultures
           loc-catalog [--out DIR]      compare work/mod with vanilla and write
-                                       en/fr/pl/ru/es/zh-Hans catalogs + review report
+                                       en/fr/pl/ru/es/zh-Hans/zh-Hant catalogs + review report
           loc-apply --language fr      merge the selected catalog into the
                                        staged work/mod Game.locres
           loc-validate --language fr   coverage + markup/number/newline checks

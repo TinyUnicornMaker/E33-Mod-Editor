@@ -21,6 +21,7 @@ public static class ModLocalization
         new Language("ru", "ru", "Русский"),
         new Language("es", "es", "Español"),
         new Language("zh-Hans", "zh-Hans", "简体中文"),
+        new Language("zh-Hant", "zh-Hant", "繁體中文"),
     };
 
     private sealed class Catalog

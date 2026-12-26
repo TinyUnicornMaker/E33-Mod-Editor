@@ -341,7 +341,7 @@ public sealed partial class MainWindow
             T("Multiplier on the T4–T5 boss defense curve target. 1.0 = default curve; stacks with extreme defense; 0.1–10."));
         var extremeDefenseToggle = Toggle(T("Extreme T4–T5 boss defense"),
             r.ExtremeBossDefense, v => r.ExtremeBossDefense = v,
-            T("Off uses the regular T4–T5 boss defense curve. On ramps defense from 1× at the T4 floor to 30× the regular curve at the top of T5."));
+            T("Off uses the regular T4–T5 boss defense curve. On ramps defense from 1× at the T4 floor to 10× the regular curve at the top of T5."));
 
         var bossReset = new Button { Content = T("Reset boss boosts") };
         ToolTip.SetTip(bossReset, T("Restore the default boss boosts."));

@@ -5,13 +5,13 @@ language packs under `Export/Seeds/Languages/<culture>/` (one subfolder per
 culture). The selected culture's pak is installed next to the seed in `~mods`.
 The CLI/legacy path can still bake one culture into a per-seed
 `zz_<packName>_P.pak`; English is the source language. French, Polish, Russian,
-Spanish (Spain) and Simplified Chinese are shipped.
+Spanish (Spain), Simplified Chinese and Traditional Chinese are shipped.
 
 ## Choosing a language
 
 - **GUI**: the launcher top bar has a **Language** dropdown. The choice is saved
   in `work/language.json` and mirrored into the project sidecar.
-- **CLI**: `dotnet <cli> rebuild-mod --language fr` (also `pl`, `ru`, `es`, `zh-Hans`, `en`).
+- **CLI**: `dotnet <cli> rebuild-mod --language fr` (also `pl`, `ru`, `es`, `zh-Hans`, `zh-Hant`, `en`).
   Without a flag it reads `work/language.json`, then falls back to `en`.
 
 The language applies to a whole pack build. A pack is not multi-language at
@@ -62,6 +62,7 @@ Source data lives in `src/E33ModEditor.Core/Localization/Data/`:
 | `ru.json` | Russian translations |
 | `es.json` | Spanish (Spain) translations |
 | `zh-Hans.json` | Simplified Chinese translations |
+| `zh-Hant.json` | Traditional Chinese translations |
 
 Shape:
 
@@ -118,18 +119,23 @@ dotnet $CLI rebuild-mod --language fr
 - Use the official terminology in `work/localization/glossary-<code>.md`.
 - Descriptions are tooltips: concise, present tense, same voice as vanilla.
 
-`loc-validate` is structural only (coverage/markup/numbers/newlines). Semantic
-review is still needed for a new language.
+`loc-validate` is structural only (coverage/markup/numbers/newlines). Chinese
+catalogs (`zh-Hans` and `zh-Hant`) allow reordered clauses and extra counter
+numbers, and both are validated the same way. Semantic review is still needed
+for a new language.
 
 ## Adding a language
 
 1. The base game must ship the culture under
    `Sandfall/Content/Localization/Game/<culture>/Game.locres`. The mod cannot
-   add a language the game doesn't support.
-2. Add a `ModLocalization.Language` entry to `ModLocalization.Supported`.
+   add a language the game doesn't support. Both Simplified (`zh-Hans`) and
+   Traditional (`zh-Hant`) Chinese ship with the game.
+2. Add a `ModLocalization.Language` entry to `ModLocalization.Supported`
+   (appended after `zh-Hans` for `zh-Hant`); the CLI, GUI and pack builder
+   derive their language lists from it.
 3. Add `<code>.json` next to the other catalogs and translate it.
 4. Add a glossary under `work/localization/glossary-<code>.md`.
-5. `loc-validate`, then build.
+5. `loc-validate --language <code>`, then build.
 
 ## Scope
 

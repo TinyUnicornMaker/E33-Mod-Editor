@@ -59,7 +59,7 @@ public static class FullPackKit
         public RandomizerKit.Settings? Randomizer { get; set; }
         public CompatibilityKit.Settings? Compatibility { get; set; }
         public bool IncludeSpoiler { get; set; } = true;
-        /// <summary>"en" (default), "fr", "pl", "ru", "es" or "zh-Hans".</summary>
+        /// <summary>"en" (default), "fr", "pl", "ru", "es", "zh-Hans" or "zh-Hant".</summary>
         public string Language { get; set; } = "en";
         /// <summary>Optional pack-name revision suffix, e.g. <c>_v1.3</c>.
         /// Null keeps the shared default (<see cref="PackRevision"/>).</summary>
@@ -564,6 +564,9 @@ public static class FullPackKit
         // Vanilla rows that shipped with culture-invariant English (Auto Burn,
         // Auto Curse) need StringTable keys before the locres is built.
         total += LocalizationFixKit.Apply(modDir);
+
+        // Place names show the current Expedition Infinity area level.
+        total += PlaceNameLevelsKit.Apply(modDir);
 
         // ChallengeKit and Permadeath are intentionally absent from the
         // standalone pack path. They are incomplete features and must never

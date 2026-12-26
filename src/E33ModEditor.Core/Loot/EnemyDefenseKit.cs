@@ -147,11 +147,11 @@ public static class EnemyDefenseKit
     }
 
     /// <summary>Extreme endgame defense multiplier at the top of T5.</summary>
-    public const double ExtremeTopMultiplier = 30.0;
+    public const double ExtremeTopMultiplier = 10.0;
 
     /// <summary>
     /// Additional defense multiplier for the alternate T4–T5 boss curve.
-    /// It is 1× at the T4 floor and ramps smoothly to 30× at the top of T5.
+    /// It is 1× at the T4 floor and ramps smoothly to 10× at the top of T5.
     /// </summary>
     public static double ExtremeDefenseScale(int fightLevel)
     {

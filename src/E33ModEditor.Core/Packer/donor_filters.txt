@@ -536,6 +536,7 @@ SEQ_SkillVerso_Attack_x3
 SEQ_SkillVerso_Attack_x4
 ST_Enemies_Name
 ST_Items
+ST_LevelData
 ST_MainCharacters_Skills
 ST_PassiveEffects
 ST_UniqueMechanics

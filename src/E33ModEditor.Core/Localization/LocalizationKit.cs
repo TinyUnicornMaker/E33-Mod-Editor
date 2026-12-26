@@ -251,7 +251,7 @@ public static class LocalizationKit
 
     /// <summary>
     /// Compares the staged English tables with the vanilla en-US locres and
-    /// writes en/fr/pl/ru/es/zh-Hans catalogs plus a review report. Only new or changed
+    /// writes en/fr/pl/ru/es/zh-Hans/zh-Hant catalogs plus a review report. Only new or changed
     /// keys are included: unchanged keys keep their official translations.
     /// </summary>
     public static void BuildCatalogs(string modDir, string outputDir, Action<string>? log = null)
@@ -528,6 +528,8 @@ public static class LocalizationKit
         var issues = new List<string>();
         var en = ModLocalization.TableValues("en");
         var translated = ModLocalization.TableValues(lang.Code);
+        // Simplified and Traditional Chinese may reorder clauses (and their tags/numbers).
+        var allowReordering = lang.Code is "zh-Hans" or "zh-Hant";
         foreach (var (composite, english) in en)
         {
             var text = translated.TryGetValue(composite, out var value) ? value : "";
@@ -536,7 +538,7 @@ public static class LocalizationKit
                 issues.Add($"{composite.Replace('\0', '/')}: missing");
                 continue;
             }
-            Compare(composite.Replace('\0', '/'), english, text, issues, lang.Code == "zh-Hans");
+            Compare(composite.Replace('\0', '/'), english, text, issues, allowReordering);
         }
 
         foreach (var (key, english) in InlineSource)
@@ -545,7 +547,7 @@ public static class LocalizationKit
             if (string.Equals(text, english, StringComparison.Ordinal) && lang.Code != "en"
                 && !AllowUnchangedInline.Contains(key))
                 issues.Add($"inline:{key}: unchanged");
-            Compare("inline:" + key, english, text, issues, lang.Code == "zh-Hans");
+            Compare("inline:" + key, english, text, issues, allowReordering);
         }
         return issues;
     }
@@ -565,8 +567,9 @@ public static class LocalizationKit
 
         var enNumbers = Numbers(english);
         var trNumbers = Numbers(translation);
-        // Chinese word order may move clauses (and their tags/numbers), and
-        // Chinese counters may add a "1" that English expresses as an article.
+        // Chinese (Simplified or Traditional) word order may move clauses (and
+        // their tags/numbers), and Chinese counters may add a "1" that English
+        // expresses as an article.
         // Require every English number to still be present, but allow extras.
         var numbersMatch = allowReordering
             ? ContainsAll(trNumbers, enNumbers)

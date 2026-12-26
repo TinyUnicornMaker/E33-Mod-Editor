@@ -177,7 +177,7 @@ public static class RandomizerKit
         /// </summary>
         public double BossDefenseCurveRate { get; set; } = DefaultBossDefenseCurveRate;
         /// <summary>
-        /// Alternate T4–T5 defense curve: 1× at the T4 floor, ramping to 30×
+        /// Alternate T4–T5 defense curve: 1× at the T4 floor, ramping to 10×
         /// the regular curve at the top of T5. Off keeps the regular curve.
         /// </summary>
         public bool ExtremeBossDefense { get; set; }

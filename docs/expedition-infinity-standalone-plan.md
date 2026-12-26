@@ -74,7 +74,7 @@ The relevant setting objects already exist:
 | Weapon drop levels | `WeaponDropLevelKit.Settings` | enabled, max drop level |
 | Party of Five | `PartyFiveKit.Settings` | enabled + formation |
 | First-person camera | `FirstPersonCameraKit.Settings` | out of scope for seed generator |
-| Language | `ModLocalization` / `LocalizationKit` | en, fr, pl, ru, es, zh-Hans |
+| Language | `ModLocalization` / `LocalizationKit` | en, fr, pl, ru, es, zh-Hans, zh-Hant |
 
 ### 2.3 What the old standalone actually builds
 
@@ -215,8 +215,9 @@ resolved in §13: the generator uses 333; v7 shipped 500.
    deliberate design change from the shipped v7 500); AP 21, 3 turns,
    permadeath and the other current values stay.
 6. **Language switches both the pack language and the app UI.** English,
-   French, Polish, Russian, Spanish and Simplified Chinese use native language names and translated UI
-   strings. The first launch offers the language choice before game setup.
+   French, Polish, Russian, Spanish, Simplified Chinese and Traditional Chinese
+   use native language names and translated UI strings. The first launch offers
+   the language choice before game setup.
 7. **Per-platform one-file builds.** Linux x64 and Windows x64 are separate
    single-file executables, each carrying its own `retoc`/`repak`. A universal
    binary would roughly double the download.
@@ -366,7 +367,7 @@ generator. The UI exposes only percentage boosts:
 | Regular Nevron attack boost T1–T5 | +10/+20/+50/+100/+200% | −100–100000% | Applied after the seed roll |
 | Boss HP boost T1–T3 | +50/+150/+900% | −100–100000% | Percentage over vanilla boss HP; T4–T5 use the hidden endgame curve |
 | Boss speed boost | +100% | −99–10000% | Percentage over vanilla boss speed |
-| Extreme T4–T5 boss defense | off | off / on | Off uses the regular endgame curve; on ramps from 1× at the T4 floor to 30× the regular curve at the top of T5 |
+| Extreme T4–T5 boss defense | off | off / on | Off uses the regular endgame curve; on ramps from 1× at the T4 floor to 10× the regular curve at the top of T5 |
 | Regular pictos chance | 10% | 0–100 | |
 | Elite pictos chance | 66% | 0–100 | |
 | Perfect catalyst chance | 3.125% | 0–100 | T5-area level 80+ regulars/elites |
@@ -937,7 +938,7 @@ Licences** dialog. Do not redistribute game assets.
 | 10b | Prefix filters counted ≥5 files as complete, skipping broad extraction | **High** | Fixed with `.donor/<filter>.ok` extraction markers |
 | 10c | Kits still look in editor-only `work/probe-*` / `extracted` folders | **High** | App creates compatibility links to `work/tables`; verified |
 | 10d | Windows language builds need a Windows `repak.exe` | **Medium** | `tools/repak/repak.exe` added; Windows artifact still needs a full test |
-| 11 | Non-English translations can contain text defects | **High** | All six languages ship with translated UI/pack text; no validation panel or beta badge is shown |
+| 11 | Non-English translations can contain text defects | **High** | All seven languages ship with translated UI/pack text; no validation panel or beta badge is shown |
 | 12 | Core damage curve assumes Max AP 21 / 3 turns / 333 (or 500) level cap; exposing raw values can break it | **High** | Curated-only Balance tab; keep AP/turns/burn/crit fixed |
 | 13 | Party of Five is a heavy, risky submodule and will always be on | **Medium** | Test both platforms and existing saves; document that it is core, not a toggle |
 | 15 | App UI is English only while the Language tab selects pack content | **Low** | State clearly; add UI localization later if requested |
@@ -1035,7 +1036,7 @@ Party of Five is **not** in this phase; it is always-on core from Phase 2.
 - `FullPackKit` option plumbing: a fake build with each setting produces the
   expected flag in the manifest (no game assets required for the settings
   layer).
-- `LocalizationKit.Validate` for en/fr/pl/ru/es/zh-Hans (structural only).
+- `LocalizationKit.Validate` for en/fr/pl/ru/es/zh-Hans/zh-Hant (structural only).
 - CI builds the single-file app for linux-x64 and win-x64.
 
 ### Manual / integration (game installed)

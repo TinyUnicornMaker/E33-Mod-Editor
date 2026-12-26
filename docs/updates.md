@@ -5,6 +5,29 @@ update. Each entry links to the detailed change document where one exists.
 Version tags in this repository begin at `v1.3.3`; the pre-tag history is noted
 at the bottom.
 
+## 1.5.2 — 2026-12-26 — Place-name levels, Traditional Chinese and Hard defense tuning
+
+**Detail:** [updates-1.5.2.md](updates-1.5.2.md) ·
+[release notes](release-notes-1.5.2.md) ·
+[seed differences](seed-differences-1.5.2.md)
+
+- Added **place-name level indicators**: area names show their current
+  Expedition Infinity level (`Spring Meadows (LVL 3)`, `Frozen Hearts (LVL 79)`,
+  `Lumière (LVL 99)`). **Endless Tower** is the only range exception:
+  `Endless Tower (LVL 55-99)`. Places without a combat level keep their vanilla
+  names (no `LOOT`/`GAME` labels).
+- Added **Traditional Chinese (`繁體中文`)** as a seventh supported language
+  for the generator UI and game language packs, with its own
+  `Languages/zh-Hant/zz_ExpeditionInfinity_v1.5.2_zh-Hant.pak` built from the
+  game's official `zh-Hant/Game.locres`.
+- **Hard T4–T5 boss defense tuning:** the extreme defense curve now ramps from
+  1× at the T4 floor to **10×** at level 99 (down from 30×). Hard Act III
+  Renoir is 114,301,440 defense; Hard super bosses are 34.6M–124.6M.
+- Regenerated Easy/Normal/Hard seed packs with the same curated seed numbers
+  (`61281975`, `87694963`, `23035873`) under the new `_v1.5.2_P` revision, plus
+  the Windows and Linux 1.5.2 generator builds.
+- Application version **1.5.2**; generated pack revision `_v1.5.2_P`.
+
 ## 1.5.1 — 2026-12-23 — Lune Light-stain substitution toggle
 
 **Detail:** [updates-1.5.1.md](updates-1.5.1.md) ·

@@ -107,7 +107,7 @@ public static class GeneratorPresets
                 profile.Balance.EquippedLuminasPerLevel = 1;
                 profile.Balance.EquippedLuminasLevelStep = 3;
                 // The hard seed includes the alternate T4-T5 boss defense
-                // curve: 1x at the T4 floor ramping to 30x the regular curve
+                // curve: 1x at the T4 floor ramping to 10x the regular curve
                 // at the top of T5 (L99).
                 profile.Randomizer.ExtremeBossDefense = true;
                 profile.Balance.TightenDefenseWindows = true;
