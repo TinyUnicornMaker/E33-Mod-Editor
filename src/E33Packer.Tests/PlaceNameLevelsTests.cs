@@ -37,6 +37,39 @@ public sealed class PlaceNameLevelsTests
     }
 
     [TestMethod]
+    [DoNotParallelize]
+    public void Apply_WithMissingDonorTable_WarnsAndDoesNotThrow()
+    {
+        var previousRoot = EditorPaths.RepoRoot;
+        var previousPaks = EditorPaths.PaksDir;
+        var previousTools = EditorPaths.ToolsDir;
+        var previousMods = EditorPaths.ModsDirOverride;
+        var root = Path.Combine(AppContext.BaseDirectory,
+            "e33-place-names-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(root, "work", "tables"));
+            var modDir = Path.Combine(root, "work", "mod");
+            Directory.CreateDirectory(modDir);
+            EditorPaths.Configure(root, Path.Combine(root, "paks"),
+                Path.Combine(root, "tools"), Path.Combine(root, "mods"));
+
+            var messages = new List<string>();
+            var applied = PlaceNameLevelsKit.Apply(modDir, messages.Add);
+
+            Assert.AreEqual(0, applied);
+            Assert.IsTrue(messages.Any(m =>
+                m.Contains("ST_LevelData.uasset not found", StringComparison.Ordinal)));
+            Assert.IsFalse(Directory.EnumerateFiles(modDir, "*", SearchOption.AllDirectories).Any());
+        }
+        finally
+        {
+            EditorPaths.Configure(previousRoot, previousPaks, previousTools, previousMods);
+            try { Directory.Delete(root, true); } catch { /* best effort */ }
+        }
+    }
+
+    [TestMethod]
     public void EveryModifiedKey_ExistsInVanillaLevelTable()
     {
         var root = Environment.GetEnvironmentVariable("E33_REPO") ?? FindRepoRoot();

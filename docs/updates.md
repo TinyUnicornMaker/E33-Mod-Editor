@@ -5,6 +5,20 @@ update. Each entry links to the detailed change document where one exists.
 Version tags in this repository begin at `v1.3.3`; the pre-tag history is noted
 at the bottom.
 
+## 1.5.3 — 2026-12-27 — Robust donor extraction and place-name fallback
+
+**Detail:** [updates-1.5.3.md](updates-1.5.3.md) ·
+[release notes](release-notes-1.5.3.md)
+
+- **Program-only release** for Windows x64 and Linux x64; no seed-pack bundle
+  is included.
+- `PlaceNameLevelsKit` now warns and skips missing/unreadable `ST_LevelData`
+  donor data or missing place-name keys instead of aborting the seed build.
+- Donor extraction now verifies that single-asset filters actually produced a
+  usable asset; a zero-output extraction raises a clear error and leaves the
+  cache incomplete instead of silently reporting success.
+- Application version **1.5.3**; generated pack revision `_v1.5.3_P`.
+
 ## 1.5.2 — 2026-12-26 — Place-name levels, Traditional Chinese and Hard defense tuning
 
 **Detail:** [updates-1.5.2.md](updates-1.5.2.md) ·

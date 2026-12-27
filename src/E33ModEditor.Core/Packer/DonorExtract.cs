@@ -131,6 +131,15 @@ public static class DonorExtract
                     if (produced) MarkPresent(filter);
                     else log?.Invoke($"  warning: {filter} matched no assets; cache not marked complete");
                 }
+                else if (!IsPresent(filter))
+                {
+                    var detail =
+                        $"Extraction of '{filter}' produced no usable asset. The game may be outdated, " +
+                        "incomplete, or an unsupported version. The donor cache is still incomplete: " +
+                        "verify or update the game files, then try extraction again.";
+                    log?.Invoke("  error: " + detail);
+                    throw new InvalidOperationException(detail);
+                }
                 n++;
                 var after = n < missing.Count ? missing[n] : "";
                 progress?.Invoke(n, missing.Count, after);

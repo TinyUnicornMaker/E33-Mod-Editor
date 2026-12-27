@@ -74,30 +74,66 @@ public static class PlaceNameLevelsKit
             ["LEVEL_SmallLevel_EsquieRealCousin"] = "Root of All Evil (LVL 99)",
         };
 
-    /// <summary>Stages <c>ST_LevelData</c> into the mod tree with the area-level labels.</summary>
-    public static int Apply(string modDir)
+    /// <summary>
+    /// Stages <c>ST_LevelData</c> into the mod tree with the area-level labels.
+    /// Missing or unreadable donor tables / place-name keys are skipped with a
+    /// warning so a stale or partial donor cache cannot abort a seed build.
+    /// </summary>
+    public static int Apply(string modDir, Action<string>? log = null)
     {
-        var src = FileCopy.FindTablesAsset(Table + ".uasset")
-            ?? throw new FileNotFoundException(Table + ".uasset not found (donor extract missing?)");
+        void Note(string message)
+        {
+            Console.WriteLine(message);
+            log?.Invoke(message);
+        }
+
+        var src = FileCopy.FindTablesAsset(Table + ".uasset");
+        if (src is null)
+        {
+            Note($"[place-names] warning: {Table}.uasset not found in the donor cache; " +
+                 "place-name levels skipped. Refresh game data or update the game to enable them.");
+            return 0;
+        }
+
+        SortedDictionary<string, string> existing;
+        try
+        {
+            existing = DataTableEditor.OpenStringTable(src);
+        }
+        catch (Exception ex)
+        {
+            Note($"[place-names] warning: could not read {Table}.uasset ({ex.Message}); " +
+                 "place-name levels skipped.");
+            return 0;
+        }
+
+        var updates = new Dictionary<string, string>(StringComparer.Ordinal);
+        var missing = new List<string>();
+        foreach (var (key, value) in Labels)
+        {
+            if (!existing.TryGetValue(key, out var current))
+            {
+                missing.Add(key);
+                continue;
+            }
+            if (current != value) updates[key] = value;
+        }
+        if (missing.Count > 0)
+        {
+            var shown = string.Join(", ", missing.Take(8));
+            if (missing.Count > 8) shown += $" (+{missing.Count - 8} more)";
+            Note($"[place-names] warning: {Table} is missing {missing.Count} place-name key(s) " +
+                 $"(older or partial game data?); skipped: {shown}.");
+        }
+        if (updates.Count == 0) return 0;
 
         var idx = src.IndexOf("Sandfall", StringComparison.Ordinal);
         var dest = idx >= 0
             ? Path.Combine(modDir, src[idx..])
             : Path.Combine(modDir, Path.GetFileName(src));
         FileCopy.AssetPair(src, dest);
-
-        var existing = DataTableEditor.OpenStringTable(dest);
-        var updates = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var (key, value) in Labels)
-        {
-            if (!existing.ContainsKey(key))
-                throw new InvalidDataException($"{Table} is missing place-name key '{key}'");
-            if (existing[key] != value) updates[key] = value;
-        }
-        if (updates.Count == 0) return 0;
-
         DataTableEditor.AddStringTableEntries(dest, updates);
-        Console.WriteLine($"[place-names] wrote {updates.Count} area level label(s)");
+        Note($"[place-names] wrote {updates.Count} area level label(s)");
         return updates.Count;
     }
 }

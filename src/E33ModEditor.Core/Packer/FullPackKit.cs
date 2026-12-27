@@ -565,8 +565,9 @@ public static class FullPackKit
         // Auto Curse) need StringTable keys before the locres is built.
         total += LocalizationFixKit.Apply(modDir);
 
-        // Place names show the current Expedition Infinity area level.
-        total += PlaceNameLevelsKit.Apply(modDir);
+        // Place names show the current Expedition Infinity area level; a
+        // missing/partial donor table warns and skips instead of failing.
+        total += PlaceNameLevelsKit.Apply(modDir, log);
 
         // ChallengeKit and Permadeath are intentionally absent from the
         // standalone pack path. They are incomplete features and must never

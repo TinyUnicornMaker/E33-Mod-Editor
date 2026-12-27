@@ -246,8 +246,8 @@ internal static class AppLocalization
                 ["Re-roll encounters"] = "Relancer les rencontres",
                 ["Encounters"] =
                     "Rencontres",
-                ["Random Nevron encounters are included in every 1.5.2 seed. Eligible fights re-roll from 16 possible tier-capped rosters on each battle start; bosses, alphas and scripted fights stay vanilla."] =
-                    "Les rencontres aléatoires avec les Nevrons sont incluses dans chaque graine 1.5.2. Les combats éligibles tirent au sort parmi 16 compositions possibles plafonnées par palier à chaque début de combat ; les boss, alphas et combats scénarisés restent d'origine.",
+                ["Random Nevron encounters are included in every 1.5.3 seed. Eligible fights re-roll from 16 possible tier-capped rosters on each battle start; bosses, alphas and scripted fights stay vanilla."] =
+                    "Les rencontres aléatoires avec les Nevrons sont incluses dans chaque graine 1.5.3. Les combats éligibles tirent au sort parmi 16 compositions possibles plafonnées par palier à chaque début de combat ; les boss, alphas et combats scénarisés restent d'origine.",
                 ["Random encounters"] =
                     "Rencontres aléatoires",
                 ["Re-rolls eligible Nevron encounters on every battle start. Turn off only in a custom profile."] =
@@ -791,8 +791,8 @@ internal static class AppLocalization
                 ["Re-roll encounters"] = "Losuj walki ponownie",
                 ["Encounters"] =
                     "Walki",
-                ["Random Nevron encounters are included in every 1.5.2 seed. Eligible fights re-roll from 16 possible tier-capped rosters on each battle start; bosses, alphas and scripted fights stay vanilla."] =
-                    "Losowe walki z Nevronami są uwzględnione w każdym ziarnie 1.5.2. Kwalifikujące się walki przy każdym rozpoczęciu losują jedną z 16 możliwych grup o rozmiarze ograniczonym poziomem; bossowie, alfy i walki fabularne pozostają bez zmian.",
+                ["Random Nevron encounters are included in every 1.5.3 seed. Eligible fights re-roll from 16 possible tier-capped rosters on each battle start; bosses, alphas and scripted fights stay vanilla."] =
+                    "Losowe walki z Nevronami są uwzględnione w każdym ziarnie 1.5.3. Kwalifikujące się walki przy każdym rozpoczęciu losują jedną z 16 możliwych grup o rozmiarze ograniczonym poziomem; bossowie, alfy i walki fabularne pozostają bez zmian.",
                 ["Random encounters"] =
                     "Losowe walki",
                 ["Re-rolls eligible Nevron encounters on every battle start. Turn off only in a custom profile."] =
@@ -1339,8 +1339,8 @@ internal static class AppLocalization
                 ["Re-roll encounters"] = "Перебрасывать встречи",
                 ["Encounters"] =
                     "Встречи",
-                ["Random Nevron encounters are included in every 1.5.2 seed. Eligible fights re-roll from 16 possible tier-capped rosters on each battle start; bosses, alphas and scripted fights stay vanilla."] =
-                    "Случайные встречи с Невронами включены в каждое зерно 1.5.2. Подходящие бои при каждом начале заново выбирают один из 16 возможных составов с ограничением по уровню; боссы, альфы и сюжетные бои остаются без изменений.",
+                ["Random Nevron encounters are included in every 1.5.3 seed. Eligible fights re-roll from 16 possible tier-capped rosters on each battle start; bosses, alphas and scripted fights stay vanilla."] =
+                    "Случайные встречи с Невронами включены в каждое зерно 1.5.3. Подходящие бои при каждом начале заново выбирают один из 16 возможных составов с ограничением по уровню; боссы, альфы и сюжетные бои остаются без изменений.",
                 ["Random encounters"] =
                     "Случайные встречи",
                 ["Re-rolls eligible Nevron encounters on every battle start. Turn off only in a custom profile."] =
@@ -2059,8 +2059,8 @@ internal static class AppLocalization
                 ["Re-roll encounters"] = "Regenerar encuentros",
                 ["Encounters"] =
                     "Encuentros",
-                ["Random Nevron encounters are included in every 1.5.2 seed. Eligible fights re-roll from 16 possible tier-capped rosters on each battle start; bosses, alphas and scripted fights stay vanilla."] =
-                    "Los encuentros aleatorios con Nevrones se incluyen en cada semilla 1.5.2. Los combates elegibles vuelven a sortear una de 16 composiciones posibles limitadas por tramo al inicio de cada combate; los jefes, alfas y combates guionizados permanecen iguales.",
+                ["Random Nevron encounters are included in every 1.5.3 seed. Eligible fights re-roll from 16 possible tier-capped rosters on each battle start; bosses, alphas and scripted fights stay vanilla."] =
+                    "Los encuentros aleatorios con Nevrones se incluyen en cada semilla 1.5.3. Los combates elegibles vuelven a sortear una de 16 composiciones posibles limitadas por tramo al inicio de cada combate; los jefes, alfas y combates guionizados permanecen iguales.",
                 ["Random encounters"] =
                     "Encuentros aleatorios",
                 ["Re-rolls eligible Nevron encounters on every battle start. Turn off only in a custom profile."] =
@@ -2516,8 +2516,8 @@ internal static class AppLocalization
                 ["Re-roll encounters"] = "重新随机遭遇",
                 ["Encounters"] =
                     "遭遇",
-                ["Random Nevron encounters are included in every 1.5.2 seed. Eligible fights re-roll from 16 possible tier-capped rosters on each battle start; bosses, alphas and scripted fights stay vanilla."] =
-                    "每个 1.5.2 种子都包含随机经怪遭遇。符合条件的战斗每次开战时都会从 16 种受层级上限限制的阵容中重新抽取；首领、精英和剧情战斗保持原样。",
+                ["Random Nevron encounters are included in every 1.5.3 seed. Eligible fights re-roll from 16 possible tier-capped rosters on each battle start; bosses, alphas and scripted fights stay vanilla."] =
+                    "每个 1.5.3 种子都包含随机经怪遭遇。符合条件的战斗每次开战时都会从 16 种受层级上限限制的阵容中重新抽取；首领、精英和剧情战斗保持原样。",
                 ["Random encounters"] =
                     "随机遭遇",
                 ["Re-rolls eligible Nevron encounters on every battle start. Turn off only in a custom profile."] =
@@ -2966,7 +2966,7 @@ internal static class AppLocalization
                 ["Rare endgame catalyst. 3.125% is about 1 in 32. Set 0 to disable."] = "稀有的終局源色催化劑。3.125% 約為 1/32。設為 0 可停用。",
                 ["Re-roll encounters"] = "重新隨機遭遇",
                 ["Encounters"] = "遭遇",
-                ["Random Nevron encounters are included in every 1.5.2 seed. Eligible fights re-roll from 16 possible tier-capped rosters on each battle start; bosses, alphas and scripted fights stay vanilla."] = "每個 1.5.2 種子都包含隨機經元怪遭遇。符合條件的戰鬥每次開戰時都會從 16 種受層級上限限制的陣容中重新抽取；首領、菁英和劇情戰鬥保持原樣。",
+                ["Random Nevron encounters are included in every 1.5.3 seed. Eligible fights re-roll from 16 possible tier-capped rosters on each battle start; bosses, alphas and scripted fights stay vanilla."] = "每個 1.5.3 種子都包含隨機經元怪遭遇。符合條件的戰鬥每次開戰時都會從 16 種受層級上限限制的陣容中重新抽取；首領、菁英和劇情戰鬥保持原樣。",
                 ["Random encounters"] = "隨機遭遇",
                 ["Re-rolls eligible Nevron encounters on every battle start. Turn off only in a custom profile."] = "每次戰鬥開始時重新隨機符合條件的經元怪遭遇。僅能在自訂設定檔中關閉。",
                 ["Ready."] = "就緒。",
